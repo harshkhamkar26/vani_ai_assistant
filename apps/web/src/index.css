@@ -1,0 +1,14 @@
+@import '../../../packages/design-system/tokens.css';
+@import '../../../packages/design-system/components.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  background: var(--vani-bg-canvas);
+  color: var(--vani-ink-primary);
+  font-family: var(--vani-font-sans);
+  -webkit-font-smoothing: antialiased;
+}

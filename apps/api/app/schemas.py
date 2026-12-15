@@ -1,0 +1,131 @@
+from typing import Literal, Optional
+from pydantic import BaseModel, Field
+
+WritingAction = Literal[
+    "say_it_better",
+    "intent_mode",
+    "fix_grammar",
+    "translate",
+    "change_tone",
+    "simplify",
+    "shorten",
+    "expand",
+    "explain",
+    "generate_reply",
+    "custom",
+]
+
+SayItBetterOutcome = Literal[
+    "softer",
+    "firmer",
+    "warmer",
+    "shorter",
+    "more_polite",
+    "simpler",
+]
+
+CommunicationContext = Literal[
+    "college",
+    "professor",
+    "friend",
+    "family",
+    "employer",
+    "recruiter",
+    "client",
+    "colleague",
+    "social_media",
+    "customer_support",
+]
+
+
+class TransformRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=8000)
+    action: WritingAction = "say_it_better"
+    outcome: Optional[SayItBetterOutcome] = "more_polite"
+    context: CommunicationContext = "colleague"
+    target_language: str = "auto"
+    thinking_language: str = "hi-Latn"
+    regional_variety: str = "en-IN"
+    preserve_mixed_language: bool = False
+    custom_instruction: Optional[str] = Field(default=None, max_length=500)
+    incoming_message: Optional[str] = Field(default=None, max_length=4000)
+    variant_count: int = Field(default=5, ge=1, le=5)
+    client_platform: str = "chrome_extension"
+
+
+class TransformOption(BaseModel):
+    label: str
+    variant_key: Optional[str] = None
+    text: str
+    reassurance_note: Optional[str] = None
+
+
+class TransformResponse(BaseModel):
+    request_id: str
+    detected_language: str
+    target_language: str
+    context: CommunicationContext
+    primary: TransformOption
+    alternatives: list[TransformOption] = Field(default_factory=list)
+    explanation: Optional[str] = None
+    provider: str
+    model: str
+    latency_ms: int
+
+
+class ContextLanguageRule(BaseModel):
+    context: CommunicationContext
+    output_language: str
+
+
+class UserPreferences(BaseModel):
+    thinking_language: str = "hi-Latn"
+    default_output_language: str = "en-IN"
+    additional_languages: list[str] = Field(default_factory=lambda: ["hi", "mr", "es"])
+    regional_variety: str = "en-IN"
+    preserve_mixed_language: bool = True
+    theme: Literal["light", "dark", "system"] = "light"
+    style_opt_in: bool = False
+    style_notes: str = ""
+    context_rules: list[ContextLanguageRule] = Field(
+        default_factory=lambda: [
+            ContextLanguageRule(context="professor", output_language="en-IN"),
+            ContextLanguageRule(context="recruiter", output_language="en-IN"),
+            ContextLanguageRule(context="family", output_language="hi"),
+            ContextLanguageRule(context="friend", output_language="hi-Latn"),
+        ]
+    )
+
+
+class SitePermissionRequest(BaseModel):
+    domain: str = Field(..., min_length=3, max_length=255)
+    status: Literal["allowed", "blocked"]
+
+
+class SitePermission(BaseModel):
+    domain: str
+    status: Literal["allowed", "blocked"]
+    is_default_sensitive: bool = False
+
+
+class RegisterRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=255)
+    password: str = Field(..., min_length=8, max_length=128)
+    display_name: str = Field(..., min_length=1, max_length=80)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=255)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class AuthUser(BaseModel):
+    id: str
+    email: str
+    display_name: str
+
+
+class AuthSession(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    user: AuthUser

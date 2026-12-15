@@ -1,0 +1,20 @@
+{
+  "name": "vani-companion-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/web",
+    "apps/extension"
+  ],
+  "scripts": {
+    "typecheck:packages": "tsc -p tsconfig.packages.json",
+    "dev:api": "python -m uvicorn app.main:app --app-dir apps/api --reload --port 8000",
+    "dev:web": "npm --prefix apps/web run dev",
+    "build:web": "npm --prefix apps/web run build",
+    "build:extension": "npm --prefix apps/extension run typecheck && npm --prefix apps/extension run build",
+    "test:api": "python -m pytest apps/api/tests/test_api.py -v",
+    "test:multilingual": "python tests/multilingual/run_multilingual_eval.py",
+    "test:all": "npm run typecheck:packages && npm run build:web && npm run build:extension && npm run test:api && npm run test:multilingual"
+  }
+}

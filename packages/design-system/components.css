@@ -1,0 +1,345 @@
+/* Direction B: Core Components & Full State Matrix
+   States: default, hover, focus-visible, loading (.is-loading), error (.is-error), disabled (:disabled / [aria-disabled="true"]) */
+
+.vani-root {
+  font-family: var(--vani-font-sans);
+  color: var(--vani-ink-primary);
+  line-height: var(--vani-leading-base);
+  box-sizing: border-box;
+}
+.vani-root *,
+.vani-root *::before,
+.vani-root *::after {
+  box-sizing: border-box;
+}
+
+.vani-focusable:focus-visible,
+.vani-btn:focus-visible,
+.vani-chip:focus-visible,
+.vani-context-badge:focus-visible,
+.vani-switch input:focus-visible + .vani-switch-track {
+  outline: 2px solid var(--vani-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 1. Buttons */
+.vani-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vani-space-2);
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: var(--vani-radius-md);
+  font-family: var(--vani-font-sans);
+  font-size: var(--vani-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background var(--vani-duration-fast) var(--vani-ease),
+              border-color var(--vani-duration-fast) var(--vani-ease),
+              opacity var(--vani-duration-fast) var(--vani-ease);
+}
+
+.vani-btn--primary {
+  background: var(--vani-accent-primary);
+  color: var(--vani-accent-primary-fg);
+}
+.vani-btn--primary:hover:not(:disabled):not(.is-loading) {
+  background: var(--vani-accent-primary-hover);
+}
+
+.vani-btn--confirm {
+  background: var(--vani-accent-confirm);
+  color: var(--vani-accent-confirm-fg);
+}
+.vani-btn--confirm:hover:not(:disabled):not(.is-loading) {
+  background: var(--vani-accent-confirm-hover);
+}
+
+.vani-btn--secondary {
+  background: var(--vani-bg-canvas);
+  color: var(--vani-ink-primary);
+  border-color: var(--vani-border-strong);
+}
+.vani-btn--secondary:hover:not(:disabled):not(.is-loading) {
+  background: var(--vani-bg-subtle);
+}
+
+.vani-btn:disabled,
+.vani-btn[aria-disabled='true'] {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.vani-btn.is-loading {
+  cursor: wait;
+  opacity: 0.85;
+}
+
+.vani-btn.is-error {
+  background: var(--vani-danger-soft);
+  color: var(--vani-danger);
+  border-color: var(--vani-danger-border);
+}
+
+.vani-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--vani-radius-pill);
+  animation: vani-spin 0.7s linear infinite;
+}
+@keyframes vani-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* 2. Outcome & Variant Chips */
+.vani-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--vani-radius-pill);
+  border: 1px solid var(--vani-border-strong);
+  background: var(--vani-bg-canvas);
+  color: var(--vani-ink-secondary);
+  font-family: var(--vani-font-sans);
+  font-size: var(--vani-text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--vani-duration-fast) var(--vani-ease),
+              color var(--vani-duration-fast) var(--vani-ease);
+}
+.vani-chip:hover:not(:disabled) {
+  background: var(--vani-bg-subtle);
+  color: var(--vani-ink-primary);
+}
+.vani-chip[aria-pressed='true'],
+.vani-chip.is-active {
+  background: var(--vani-accent-confirm);
+  border-color: var(--vani-accent-confirm);
+  color: var(--vani-accent-confirm-fg);
+  font-weight: 600;
+}
+.vani-chip.is-loading {
+  opacity: 0.72;
+  cursor: wait;
+}
+.vani-chip.is-error {
+  border-color: var(--vani-danger);
+  color: var(--vani-danger);
+}
+.vani-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 3. Floating Nib Toolbar */
+.vani-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--vani-bg-surface);
+  border: 1px solid var(--vani-border);
+  border-radius: var(--vani-radius-pill);
+  box-shadow: var(--vani-shadow-card);
+  flex-wrap: wrap;
+}
+.vani-toolbar.is-loading {
+  border-color: var(--vani-accent-primary);
+}
+.vani-toolbar.is-error {
+  border-color: var(--vani-danger);
+}
+
+/* 4. Context Badge */
+.vani-context-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border-radius: var(--vani-radius-pill);
+  border: 1px solid var(--vani-border);
+  background: var(--vani-bg-surface);
+  color: var(--vani-ink-primary);
+  font-size: var(--vani-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.vani-context-badge:hover:not(:disabled) {
+  background: var(--vani-bg-subtle);
+}
+.vani-context-badge:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 5. Suggestion Card */
+.vani-card {
+  background: var(--vani-bg-surface);
+  border: 1px solid var(--vani-border);
+  border-radius: var(--vani-radius-lg);
+  box-shadow: var(--vani-shadow-card);
+  overflow: hidden;
+  max-width: 660px;
+}
+.vani-card-header {
+  padding: var(--vani-space-3) var(--vani-space-5);
+  background: var(--vani-bg-subtle);
+  border-bottom: 1px solid var(--vani-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--vani-space-3);
+  flex-wrap: wrap;
+}
+.vani-card-kicker {
+  font-family: var(--vani-font-editorial);
+  font-style: italic;
+  font-size: var(--vani-text-base);
+  color: var(--vani-accent-primary);
+}
+.vani-card-strip {
+  display: flex;
+  gap: var(--vani-space-2);
+  padding: var(--vani-space-3) var(--vani-space-5);
+  border-bottom: 1px solid var(--vani-border);
+  flex-wrap: wrap;
+}
+.vani-card-body {
+  padding: var(--vani-space-5);
+  display: grid;
+  gap: var(--vani-space-4);
+}
+.vani-label-caps {
+  font-size: var(--vani-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vani-ink-muted);
+  margin-bottom: var(--vani-space-1);
+}
+.vani-original-text {
+  font-size: var(--vani-text-sm);
+  color: var(--vani-ink-secondary);
+  font-style: italic;
+  padding-bottom: var(--vani-space-3);
+  border-bottom: 1px dashed var(--vani-border);
+}
+.vani-suggested-text {
+  font-family: var(--vani-font-editorial);
+  font-size: var(--vani-text-lg);
+  line-height: var(--vani-leading-base);
+  color: var(--vani-ink-primary);
+}
+.vani-reassurance {
+  padding: var(--vani-space-2) var(--vani-space-3);
+  border-radius: var(--vani-radius-sm);
+  background: var(--vani-accent-confirm-soft);
+  color: var(--vani-accent-confirm-soft-fg);
+  font-size: var(--vani-text-sm);
+  font-weight: 500;
+}
+.vani-alert-error {
+  padding: var(--vani-space-3) var(--vani-space-4);
+  border-radius: var(--vani-radius-sm);
+  background: var(--vani-danger-soft);
+  border: 1px solid var(--vani-danger-border);
+  color: var(--vani-danger);
+  font-size: var(--vani-text-sm);
+  font-weight: 500;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--vani-space-3);
+  flex-wrap: wrap;
+}
+.vani-card-footer {
+  padding: var(--vani-space-3) var(--vani-space-5);
+  background: var(--vani-bg-subtle);
+  border-top: 1px solid var(--vani-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--vani-space-2);
+  flex-wrap: wrap;
+}
+
+/* Skeleton Loader */
+.vani-skeleton {
+  height: 18px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--vani-bg-subtle) 25%, var(--vani-bg-canvas) 50%, var(--vani-bg-subtle) 75%);
+  background-size: 200% 100%;
+  animation: vani-shimmer 1.4s infinite;
+}
+@keyframes vani-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* 6. Toggle Switch */
+.vani-switch {
+  position: relative;
+  display: inline-block;
+  width: 46px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.vani-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.vani-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--vani-radius-pill);
+  background: var(--vani-bg-subtle);
+  border: 1px solid var(--vani-border-strong);
+  cursor: pointer;
+  transition: background var(--vani-duration-fast) var(--vani-ease);
+}
+.vani-switch-track::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  top: 3px;
+  left: 3px;
+  border-radius: 50%;
+  background: var(--vani-ink-primary);
+  transition: transform var(--vani-duration-fast) var(--vani-ease), background var(--vani-duration-fast) var(--vani-ease);
+}
+.vani-switch input:checked + .vani-switch-track {
+  background: var(--vani-accent-confirm);
+  border-color: var(--vani-accent-confirm);
+}
+.vani-switch input:checked + .vani-switch-track::after {
+  transform: translateX(20px);
+  background: var(--vani-accent-confirm-fg);
+}
+.vani-switch input:disabled + .vani-switch-track {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .vani-btn,
+  .vani-chip {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vani-spinner,
+  .vani-skeleton {
+    animation: none;
+  }
+}

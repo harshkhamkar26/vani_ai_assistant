@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Extension DOM &amp; Shadow DOM Test Harness</title>
+  <style>
+    /* Hostile host-page styles to verify Shadow DOM isolation */
+    button { background: red !important; color: yellow !important; font-size: 42px !important; }
+    * { letter-spacing: 8px; }
+  </style>
+</head>
+<body>
+  <form id="plainForm">
+    <input id="plainInput" type="text" value="tell manager need one more day" />
+    <textarea id="plainTextarea">Sir kal assignment submit nahi kar paunga because thoda pending work hai.</textarea>
+    <div id="plainEditable" contenteditable="true">hi mam apply kiya tha internship ke liye</div>
+    <input id="secretPass" type="password" value="SuperSecret123!" />
+  </form>
+
+  <script>
+    // Local chrome.* test shim so apps/extension/dist/content.js executes in standalone Chromium
+    window.chrome = {
+      runtime: {
+        lastError: null,
+        onMessage: { addListener: (fn) => { window.__vaniTrigger = fn; } },
+        sendMessage: (msg, cb) => {
+          if (msg.type === 'CHECK_SITE_ALLOWED') {
+            cb({ allowed: true, isSensitive: false });
+          } else if (msg.type === 'RUN_TRANSFORM') {
+            cb({
+              ok: true,
+              data: {
+                request_id: 'req_test',
+                detected_language: 'hi-Latn+en',
+                target_language: 'en-IN',
+                context: msg.payload.context,
+                primary: {
+                  label: 'More Polite',
+                  text: 'Dear Professor, I cannot submit tomorrow due to pending work.',
+                  reassurance_note: 'Kept your respectful request.'
+                },
+                alternatives: [{ label: 'Shorter', text: 'May I submit a day late?' }],
+                provider: 'mock',
+                model: 'vani-mock-v1',
+                latency_ms: 12
+              }
+            });
+          }
+        }
+      }
+    };
+  </script>
+  <script type="module" src="../apps/extension/dist/content.js"></script>
+  <script type="module">
+    window.addEventListener('load', () => {
+      const results = {};
+      // 1. Test password field is blocked
+      const pw = document.getElementById('secretPass');
+      pw.focus();
+      window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      results.passwordBlocked = !document.querySelector('vani-companion-host');
+
+      // 2. Test textarea summoning, Shadow DOM style isolation, Replace, and Undo
+      const ta = document.getElementById('plainTextarea');
+      const originalVal = ta.value;
+      ta.focus();
+      window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+
+      setTimeout(() => {
+        const host = document.querySelector('vani-companion-host');
+        const sr = host && host.shadowRoot;
+        const replaceBtn = sr && sr.getElementById('vani-replace');
+        const computedBg = replaceBtn ? getComputedStyle(replaceBtn).backgroundColor : 'none';
+        const computedSpacing = replaceBtn ? getComputedStyle(replaceBtn).letterSpacing : 'none';
+        results.shadowMounted = Boolean(sr);
+        results.styleIsolated = computedBg !== 'rgb(255, 0, 0)' && computedSpacing !== '8px';
+
+        if (replaceBtn) replaceBtn.click();
+        results.replacedText = ta.value === 'Dear Professor, I cannot submit tomorrow due to pending work.';
+
+        const undoBtn = sr && sr.getElementById('vani-undo');
+        if (undoBtn) undoBtn.click();
+        results.undidText = ta.value === originalVal;
+
+        // 3. Test plain <input type="text"> and <div contenteditable="true">
+        const inp = document.getElementById('plainInput');
+        inp.focus();
+        window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+        setTimeout(() => {
+          sr.getElementById('vani-replace')?.click();
+          results.inputReplaced = inp.value.includes('Dear Professor');
+          sr.getElementById('vani-undo')?.click();
+          results.inputUndid = inp.value === 'tell manager need one more day';
+
+          const ce = document.getElementById('plainEditable');
+          ce.focus();
+          window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+          setTimeout(() => {
+            sr.getElementById('vani-replace')?.click();
+            results.contentEditableReplaced = ce.textContent.includes('Dear Professor');
+            sr.getElementById('vani-undo')?.click();
+            results.contentEditableUndid = ce.textContent === 'hi mam apply kiya tha internship ke liye';
+
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            results.escapeDismissed = sr.getElementById('vani-container').innerHTML === '';
+
+            const out = document.createElement('pre');
+            out.id = 'harness-results';
+            out.textContent = JSON.stringify(results);
+            document.body.appendChild(out);
+          }, 100);
+        }, 100);
+      }, 150);
+    });
+  </script>
+</body>
+</html>

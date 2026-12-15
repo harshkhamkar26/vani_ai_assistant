@@ -1,0 +1,13 @@
+{
+  "buildCommand": "npm install --prefix apps/web && npm run build --prefix apps/web",
+  "outputDirectory": "apps/web/dist",
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "apps/api/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/v1/(.*)", "destination": "/api/index.py" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

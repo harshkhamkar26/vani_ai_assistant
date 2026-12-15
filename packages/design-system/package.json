@@ -1,0 +1,12 @@
+{
+  "name": "@vani/design-system",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Direction B (Premium Creative Companion) design tokens, themes, and Shadow DOM compatible component styles.",
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./tokens.css": "./tokens.css",
+    "./components.css": "./components.css"
+  }
+}

@@ -1,0 +1,767 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  COMMUNICATION_CONTEXTS,
+  SAY_IT_BETTER_OUTCOMES,
+  SUPPORTED_LANGUAGES,
+  type AuthSession,
+  type CommunicationContext,
+  type SayItBetterOutcome,
+  type SitePermission,
+  type TransformResponse,
+  type UserPreferences,
+  type WritingAction,
+} from '../../../packages/shared-types/index';
+import { VaniApiError, VaniClient } from '../../../packages/sdk-client/index';
+
+const API_URL = import.meta.env.VITE_API_BASE_URL || '';
+const TOKEN_KEY = 'vani_auth_token';
+
+const DEFAULT_PREFS: UserPreferences = {
+  thinking_language: 'hi-Latn',
+  default_output_language: 'en-IN',
+  additional_languages: ['hi', 'mr', 'es'],
+  regional_variety: 'en-IN',
+  preserve_mixed_language: true,
+  theme: 'light',
+  style_opt_in: false,
+  style_notes: '',
+  context_rules: [
+    { context: 'professor', output_language: 'en-IN' },
+    { context: 'recruiter', output_language: 'en-IN' },
+    { context: 'family', output_language: 'hi' },
+    { context: 'friend', output_language: 'hi-Latn' },
+  ],
+};
+
+type TabKey = 'studio' | 'languages' | 'privacy' | 'account';
+
+export default function App() {
+  const [tab, setTab] = useState<TabKey>('studio');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
+  const [sessionUser, setSessionUser] = useState<AuthSession['user'] | null>(null);
+
+  const client = useMemo(
+    () =>
+      new VaniClient({
+        baseUrl: API_URL,
+        getToken: () => token,
+      }),
+    [token]
+  );
+
+  // Studio sandbox state
+  const [draft, setDraft] = useState(
+    'Sir kal assignment submit nahi kar paunga because thoda pending work hai and mujhe viral fever bhi tha.'
+  );
+  const [action, setAction] = useState<WritingAction>('say_it_better');
+  const [outcome, setOutcome] = useState<SayItBetterOutcome>('more_polite');
+  const [context, setContext] = useState<CommunicationContext>('professor');
+  const [targetLang, setTargetLang] = useState('auto');
+  const [customNote, setCustomNote] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [result, setResult] = useState<TransformResponse | null>(null);
+  const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+  const [showAllVariants, setShowAllVariants] = useState(false);
+  const [undoStack, setUndoStack] = useState<string[]>([]);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
+
+  // Preferences & Privacy state
+  const [prefs, setPrefs] = useState<UserPreferences>(DEFAULT_PREFS);
+  const [sites, setSites] = useState<SitePermission[]>([
+    { domain: 'hdfcbank.com', status: 'blocked', is_default_sensitive: true },
+    { domain: 'chase.com', status: 'blocked', is_default_sensitive: true },
+    { domain: 'mail.google.com', status: 'allowed', is_default_sensitive: false },
+  ]);
+  const [newDomain, setNewDomain] = useState('');
+  const [prefsMsg, setPrefsMsg] = useState<string | null>(null);
+
+  // Auth form state
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (!token) return;
+    client
+      .getPreferences()
+      .then((loaded) => {
+        setPrefs(loaded);
+        if (loaded.theme === 'dark' || loaded.theme === 'light') {
+          setTheme(loaded.theme);
+        }
+      })
+      .catch(() => {});
+    client
+      .listSitePermissions()
+      .then((res) => setSites(res.sites))
+      .catch(() => {});
+  }, [client, token]);
+
+  async function runTransform(overrideAction?: WritingAction, overrideOutcome?: SayItBetterOutcome) {
+    setLoading(true);
+    setApiError(null);
+    setStatusBanner(null);
+    const activeAction = overrideAction ?? action;
+    const activeOutcome = overrideOutcome ?? outcome;
+    try {
+      const response = await client.transform({
+        text: draft,
+        action: activeAction,
+        outcome: activeOutcome,
+        context,
+        target_language: targetLang === 'auto' ? prefs.default_output_language : targetLang,
+        thinking_language: prefs.thinking_language,
+        regional_variety: prefs.regional_variety,
+        preserve_mixed_language: prefs.preserve_mixed_language,
+        custom_instruction: customNote.trim() || null,
+        variant_count: 5,
+        client_platform: 'web_dashboard',
+      });
+      setResult(response);
+      setSelectedVariantIdx(0);
+    } catch (err) {
+      setApiError(err instanceof VaniApiError ? err.message : 'Unable to reach writing service.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const allOptions = useMemo(() => {
+    if (!result) return [];
+    return [result.primary, ...result.alternatives];
+  }, [result]);
+
+  const currentOption = allOptions[selectedVariantIdx] ?? result?.primary;
+
+  function applySuggestion() {
+    if (!currentOption) return;
+    setUndoStack((prev) => [...prev, draft]);
+    setDraft(currentOption.text);
+    setStatusBanner('Replaced in draft. Click Go Back (Undo) anytime.');
+  }
+
+  function undoDraft() {
+    if (!undoStack.length) return;
+    const previous = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    setDraft(previous);
+    setStatusBanner('Restored previous draft.');
+  }
+
+  async function savePreferences(nextPrefs: UserPreferences) {
+    setPrefs(nextPrefs);
+    setPrefsMsg(null);
+    if (!token) {
+      setPrefsMsg('Saved locally for this session (sign in to sync across devices).');
+      return;
+    }
+    try {
+      const saved = await client.updatePreferences(nextPrefs);
+      setPrefs(saved);
+      setPrefsMsg('Preferences saved securely.');
+    } catch (err) {
+      setPrefsMsg(err instanceof VaniApiError ? err.message : 'Could not save preferences.');
+    }
+  }
+
+  async function toggleSite(domain: string, nextStatus: 'allowed' | 'blocked') {
+    setSites((prev) => {
+      const exists = prev.some((s) => s.domain === domain);
+      if (exists) return prev.map((s) => (s.domain === domain ? { ...s, status: nextStatus } : s));
+      return [...prev, { domain, status: nextStatus, is_default_sensitive: false }];
+    });
+    if (token) {
+      await client.setSitePermission(domain, nextStatus).catch(() => {});
+    }
+  }
+
+  async function handleAuthSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+    try {
+      const session =
+        authMode === 'register'
+          ? await client.register(email, password, displayName)
+          : await client.login(email, password);
+      localStorage.setItem(TOKEN_KEY, session.access_token);
+      setToken(session.access_token);
+      setSessionUser(session.user);
+      setTab('languages');
+    } catch (err) {
+      setAuthError(err instanceof VaniApiError ? err.message : 'Authentication failed.');
+    }
+  }
+
+  async function handleDeleteAllData() {
+    if (token) {
+      await client.deleteUserData().catch(() => {});
+    }
+    localStorage.removeItem(TOKEN_KEY);
+    setToken(null);
+    setSessionUser(null);
+    setPrefs(DEFAULT_PREFS);
+    setPrefsMsg('All saved preferences and account records deleted.');
+  }
+
+  return (
+    <div className="vani-root min-h-screen bg-vani-canvas text-vani-ink">
+      <header className="sticky top-0 z-30 border-b border-[var(--vani-border)] bg-[var(--vani-bg-surface)] px-6 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4">
+          <div className="flex items-baseline gap-3">
+            <span className="font-editorial text-xl font-medium tracking-tight">Vani Studio</span>
+            <span className="rounded-full bg-[var(--vani-accent-primary-soft)] px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-vani-terracotta">
+              Think &amp; Express
+            </span>
+          </div>
+
+          <nav className="flex flex-wrap gap-1.5" aria-label="Dashboard sections">
+            {(
+              [
+                ['studio', 'Writing Studio'],
+                ['languages', 'Languages & Voice'],
+                ['privacy', 'Privacy & Sites'],
+                ['account', token ? 'Account' : 'Sign In'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`vani-chip ${tab === key ? 'is-active' : ''}`}
+                aria-pressed={tab === key}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+
+          <button
+            type="button"
+            className="vani-btn vani-btn--secondary"
+            onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+          >
+            {theme === 'light' ? 'Warm Dark' : 'Warm Paper'}
+          </button>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-5xl px-6 py-8">
+        {tab === 'studio' && (
+          <section className="space-y-6" aria-label="Writing Studio">
+            <div>
+              <h1 className="font-editorial text-3xl font-normal">
+                Think in your language. <em className="text-vani-terracotta">Say it naturally.</em>
+              </h1>
+              <p className="mt-1 text-sm text-vani-inkSoft">
+                Type a rough Hinglish, regional, or English thought below and test how Vani adapts it for any relationship.
+              </p>
+            </div>
+
+            <div className="rounded-vaniLg border border-[var(--vani-border)] bg-vani-surface p-6 shadow-[var(--vani-shadow-card)]">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--vani-border)] pb-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="ctx-select" className="text-sm font-semibold text-vani-inkSoft">
+                    Writing to:
+                  </label>
+                  <select
+                    id="ctx-select"
+                    value={context}
+                    onChange={(e) => setContext(e.target.value as CommunicationContext)}
+                    className="rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-1.5 text-sm font-medium text-vani-ink"
+                  >
+                    {COMMUNICATION_CONTEXTS.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="target-lang" className="text-sm font-semibold text-vani-inkSoft">
+                    Output language:
+                  </label>
+                  <select
+                    id="target-lang"
+                    value={targetLang}
+                    onChange={(e) => setTargetLang(e.target.value)}
+                    className="rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-1.5 text-sm font-medium text-vani-ink"
+                  >
+                    {SUPPORTED_LANGUAGES.map((l) => (
+                      <option key={l.code} value={l.code}>
+                        {l.label} ({l.nativeName})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <label htmlFor="studio-draft" className="sr-only">
+                Your message draft
+              </label>
+              <textarea
+                id="studio-draft"
+                rows={4}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Type in Hindi, Hinglish, Marathi, rough English, or short fragments..."
+                className="w-full rounded-vaniMd border border-[var(--vani-border)] bg-vani-canvas p-4 text-base text-vani-ink"
+              />
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={loading || !draft.trim()}
+                  onClick={() => {
+                    setAction('say_it_better');
+                    runTransform('say_it_better', outcome);
+                  }}
+                  className={`vani-btn vani-btn--primary ${loading && action === 'say_it_better' ? 'is-loading' : ''}`}
+                >
+                  Say It Better
+                </button>
+                <button
+                  type="button"
+                  disabled={loading || !draft.trim()}
+                  onClick={() => {
+                    setAction('intent_mode');
+                    runTransform('intent_mode');
+                  }}
+                  className="vani-btn vani-btn--secondary"
+                >
+                  Turn Idea into Message
+                </button>
+                <button
+                  type="button"
+                  disabled={loading || !draft.trim()}
+                  onClick={() => {
+                    setAction('fix_grammar');
+                    runTransform('fix_grammar');
+                  }}
+                  className="vani-btn vani-btn--secondary"
+                >
+                  Fix (Keep Voice)
+                </button>
+                <button
+                  type="button"
+                  disabled={loading || !draft.trim()}
+                  onClick={() => {
+                    setAction('translate');
+                    runTransform('translate');
+                  }}
+                  className="vani-btn vani-btn--secondary"
+                >
+                  Translate
+                </button>
+                <button
+                  type="button"
+                  disabled={loading || !draft.trim()}
+                  onClick={() => {
+                    setAction('explain');
+                    runTransform('explain');
+                  }}
+                  className="vani-btn vani-btn--secondary"
+                >
+                  Explain
+                </button>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-vani-inkMuted">Outcome:</span>
+                {SAY_IT_BETTER_OUTCOMES.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    aria-pressed={outcome === o.id}
+                    onClick={() => {
+                      setOutcome(o.id);
+                      setAction('say_it_better');
+                      runTransform('say_it_better', o.id);
+                    }}
+                    className={`vani-chip ${outcome === o.id ? 'is-active' : ''}`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-3">
+                <input
+                  type="text"
+                  value={customNote}
+                  onChange={(e) => setCustomNote(e.target.value)}
+                  placeholder="Optional custom note (e.g. mention I can join after 4 PM)"
+                  aria-label="Optional custom instruction"
+                  className="w-full rounded-vaniMd border border-[var(--vani-border)] bg-vani-canvas px-3 py-2 text-sm text-vani-ink"
+                />
+              </div>
+            </div>
+
+            {apiError && (
+              <div className="vani-alert-error" role="alert">
+                <span>{apiError}</span>
+                <button type="button" className="vani-btn vani-btn--secondary" onClick={() => runTransform()}>
+                  Try Again
+                </button>
+              </div>
+            )}
+
+            {loading && (
+              <div className="vani-card" aria-busy="true" aria-live="polite">
+                <div className="vani-card-header">
+                  <span className="vani-card-kicker">Refining your words…</span>
+                </div>
+                <div className="vani-card-body">
+                  <div className="vani-skeleton w-11/12" />
+                  <div className="vani-skeleton w-3/4" />
+                </div>
+              </div>
+            )}
+
+            {!loading && result && currentOption && (
+              <article className="vani-card" style={{ maxWidth: '100%' }} aria-live="polite">
+                <div className="vani-card-header">
+                  <span className="vani-card-kicker">
+                    Detected: {result.detected_language} → {result.target_language} · {result.context}
+                  </span>
+                  <span className="text-xs text-vani-inkMuted">
+                    {result.provider} · {result.latency_ms}ms
+                  </span>
+                </div>
+
+                {allOptions.length > 1 && (
+                  <div className="vani-card-strip items-center">
+                    {allOptions
+                      .slice(0, showAllVariants ? allOptions.length : 3)
+                      .map((opt, idx) => (
+                        <button
+                          key={`${opt.label}-${idx}`}
+                          type="button"
+                          aria-pressed={selectedVariantIdx === idx}
+                          onClick={() => setSelectedVariantIdx(idx)}
+                          className={`vani-chip ${selectedVariantIdx === idx ? 'is-active' : ''}`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    {!showAllVariants && allOptions.length > 3 && (
+                      <button
+                        type="button"
+                        className="vani-btn vani-btn--secondary"
+                        onClick={() => setShowAllVariants(true)}
+                      >
+                        + Show {allOptions.length - 3} more
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className="vani-card-body">
+                  <div className="vani-original-text">{draft}</div>
+                  <div className="vani-suggested-text">{currentOption.text}</div>
+                  {currentOption.reassurance_note && (
+                    <div className="vani-reassurance">✓ {currentOption.reassurance_note}</div>
+                  )}
+                  {result.explanation && (
+                    <p className="text-sm text-vani-inkSoft">{result.explanation}</p>
+                  )}
+                </div>
+
+                <div className="vani-card-footer">
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="vani-btn vani-btn--confirm" onClick={applySuggestion}>
+                      Use This
+                    </button>
+                    <button
+                      type="button"
+                      className="vani-btn vani-btn--secondary"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(currentOption.text);
+                        setStatusBanner('Copied to clipboard.');
+                      }}
+                    >
+                      Copy
+                    </button>
+                    <button
+                      type="button"
+                      className="vani-btn vani-btn--secondary"
+                      disabled={undoStack.length === 0}
+                      onClick={undoDraft}
+                    >
+                      Go Back (Undo)
+                    </button>
+                  </div>
+                  {statusBanner && <span className="text-sm font-semibold text-vani-sage">{statusBanner}</span>}
+                </div>
+              </article>
+            )}
+          </section>
+        )}
+
+        {tab === 'languages' && (
+          <section className="grid gap-6 md:grid-cols-[1fr_1.3fr]" aria-label="Language Preferences">
+            <aside className="rounded-vaniLg border border-[var(--vani-border)] bg-vani-surface p-6 shadow-[var(--vani-shadow-card)]">
+              <span className="rounded-full bg-[var(--vani-accent-primary-soft)] px-2.5 py-0.5 text-xs font-semibold uppercase text-vani-terracotta">
+                Live Voice Profile
+              </span>
+              <blockquote className="my-4 border-l-4 border-[var(--vani-accent-primary)] pl-4 font-editorial text-xl">
+                "Thinking naturally in <strong>{prefs.thinking_language}</strong> and expressing in{' '}
+                <strong>{prefs.default_output_language}</strong>."
+              </blockquote>
+              <p className="text-sm text-vani-inkSoft">
+                We never assume English as your default. Choose your thinking language and per-relationship outputs on the right.
+              </p>
+              {prefsMsg && <p className="mt-4 text-sm font-semibold text-vani-sage">{prefsMsg}</p>}
+            </aside>
+
+            <div className="divide-y divide-[var(--vani-border)] rounded-vaniLg border border-[var(--vani-border)] bg-vani-surface px-6">
+              <div className="flex items-center justify-between gap-4 py-4">
+                <div>
+                  <div className="font-semibold">Thinking language</div>
+                  <div className="text-xs text-vani-inkMuted">Language you naturally compose ideas in</div>
+                </div>
+                <select
+                  aria-label="Thinking language"
+                  value={prefs.thinking_language}
+                  onChange={(e) => savePreferences({ ...prefs, thinking_language: e.target.value })}
+                  className="rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-1.5 text-sm"
+                >
+                  {SUPPORTED_LANGUAGES.filter((l) => l.code !== 'auto').map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 py-4">
+                <div>
+                  <div className="font-semibold">Default output language</div>
+                  <div className="text-xs text-vani-inkMuted">Explicitly selected by you</div>
+                </div>
+                <select
+                  aria-label="Default output language"
+                  value={prefs.default_output_language}
+                  onChange={(e) => savePreferences({ ...prefs, default_output_language: e.target.value })}
+                  className="rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-1.5 text-sm"
+                >
+                  {SUPPORTED_LANGUAGES.filter((l) => l.code !== 'auto').map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 py-4">
+                <div>
+                  <div className="font-semibold">Regional variety</div>
+                  <div className="text-xs text-vani-inkMuted">Spelling &amp; idiom preference</div>
+                </div>
+                <select
+                  aria-label="Regional variety"
+                  value={prefs.regional_variety}
+                  onChange={(e) => savePreferences({ ...prefs, regional_variety: e.target.value })}
+                  className="rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-1.5 text-sm"
+                >
+                  <option value="en-IN">English (Indian)</option>
+                  <option value="en-US">English (US)</option>
+                  <option value="en-GB">English (UK)</option>
+                  <option value="es-419">Spanish (Latin America)</option>
+                  <option value="pt-BR">Portuguese (Brazil)</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 py-4">
+                <div>
+                  <div className="font-semibold">Preserve mixed-language writing</div>
+                  <div className="text-xs text-vani-inkMuted">Keep Hinglish intact for Friends &amp; Family</div>
+                </div>
+                <label className="vani-switch" aria-label="Preserve mixed-language writing">
+                  <input
+                    type="checkbox"
+                    checked={prefs.preserve_mixed_language}
+                    onChange={(e) => savePreferences({ ...prefs, preserve_mixed_language: e.target.checked })}
+                  />
+                  <span className="vani-switch-track" />
+                </label>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {tab === 'privacy' && (
+          <section className="space-y-6" aria-label="Privacy and Site Permissions">
+            <div className="rounded-vaniLg border border-[var(--vani-border)] bg-[var(--vani-accent-confirm-soft)] p-6 text-[var(--vani-accent-confirm-soft-fg)]">
+              <h2 className="font-editorial text-2xl font-normal">Plain-Language Privacy Promise</h2>
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
+                <li>We only process text when you explicitly click an action or press your shortcut.</li>
+                <li>Zero background keystroke tracking. Your drafts are never stored in our database.</li>
+                <li>Banking, payment, and password fields are blocked by default.</li>
+                <li>Style preferences are saved only if you opt in below, and you can delete everything in one click.</li>
+              </ul>
+            </div>
+
+            <div className="rounded-vaniLg border border-[var(--vani-border)] bg-vani-surface p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--vani-border)] pb-4">
+                <div>
+                  <h3 className="font-semibold">Opt-in style memory</h3>
+                  <p className="text-xs text-vani-inkMuted">Store personal phrasing notes only when enabled</p>
+                </div>
+                <label className="vani-switch" aria-label="Opt-in style memory">
+                  <input
+                    type="checkbox"
+                    checked={prefs.style_opt_in}
+                    onChange={(e) => savePreferences({ ...prefs, style_opt_in: e.target.checked })}
+                  />
+                  <span className="vani-switch-track" />
+                </label>
+              </div>
+
+              <div className="mt-5">
+                <h3 className="font-semibold">Per-Website Permission Controls</h3>
+                <div className="mt-3 flex gap-2">
+                  <input
+                    type="text"
+                    value={newDomain}
+                    onChange={(e) => setNewDomain(e.target.value)}
+                    placeholder="Add domain (e.g. docs.google.com)"
+                    aria-label="Add website domain"
+                    className="flex-1 rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    className="vani-btn vani-btn--secondary"
+                    onClick={() => {
+                      if (newDomain.trim()) {
+                        toggleSite(newDomain.trim().toLowerCase(), 'blocked');
+                        setNewDomain('');
+                      }
+                    }}
+                  >
+                    Block Site
+                  </button>
+                </div>
+
+                <div className="mt-4 divide-y divide-[var(--vani-border)]">
+                  {sites.map((s) => (
+                    <div key={s.domain} className="flex items-center justify-between py-3 text-sm">
+                      <div>
+                        <span className="font-semibold">{s.domain}</span>
+                        {s.is_default_sensitive && (
+                          <span className="ml-2 rounded-full bg-[var(--vani-accent-primary-soft)] px-2 py-0.5 text-xs font-semibold text-vani-terracotta">
+                            Sensitive default
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="vani-btn vani-btn--secondary"
+                        onClick={() => toggleSite(s.domain, s.status === 'blocked' ? 'allowed' : 'blocked')}
+                      >
+                        {s.status === 'blocked' ? 'Blocked (Unblock)' : 'Allowed (Block)'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--vani-border)] pt-4">
+                <span className="text-sm text-vani-inkSoft">Erase all saved preferences and account records permanently.</span>
+                <button type="button" className="vani-btn vani-btn--primary" onClick={handleDeleteAllData}>
+                  Delete My Saved Data
+                </button>
+              </div>
+              {prefsMsg && <p className="mt-2 text-sm font-semibold text-vani-sage">{prefsMsg}</p>}
+            </div>
+          </section>
+        )}
+
+        {tab === 'account' && (
+          <section className="mx-auto max-w-md rounded-vaniLg border border-[var(--vani-border)] bg-vani-surface p-6 shadow-[var(--vani-shadow-card)]">
+            {token ? (
+              <div className="space-y-4">
+                <h2 className="font-editorial text-2xl font-normal">Signed in</h2>
+                <p className="text-sm text-vani-inkSoft">
+                  {sessionUser ? `${sessionUser.display_name} (${sessionUser.email})` : 'Active synced session'}
+                </p>
+                <button
+                  type="button"
+                  className="vani-btn vani-btn--secondary"
+                  onClick={() => {
+                    localStorage.removeItem(TOKEN_KEY);
+                    setToken(null);
+                    setSessionUser(null);
+                  }}
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleAuthSubmit} className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-editorial text-2xl font-normal">
+                    {authMode === 'register' ? 'Create Account' : 'Sign In'}
+                  </h2>
+                  <button
+                    type="button"
+                    className="text-sm font-semibold text-vani-terracotta underline"
+                    onClick={() => setAuthMode((m) => (m === 'register' ? 'login' : 'register'))}
+                  >
+                    {authMode === 'register' ? 'Already have an account?' : 'Create new account'}
+                  </button>
+                </div>
+                {authMode === 'register' && (
+                  <input
+                    type="text"
+                    required
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Your name"
+                    aria-label="Your name"
+                    className="w-full rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-2 text-sm"
+                  />
+                )}
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email address"
+                  aria-label="Email address"
+                  className="w-full rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-2 text-sm"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Password (8+ characters)"
+                  aria-label="Password"
+                  className="w-full rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-2 text-sm"
+                />
+                {authError && (
+                  <div className="vani-alert-error" role="alert">
+                    {authError}
+                  </div>
+                )}
+                <button type="submit" className="vani-btn vani-btn--confirm w-full">
+                  {authMode === 'register' ? 'Create Account' : 'Sign In'}
+                </button>
+              </form>
+            )}
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}

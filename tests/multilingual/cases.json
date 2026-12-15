@@ -1,0 +1,122 @@
+[
+  {
+    "id": "ml-01-hinglish-professor",
+    "category": "Hinglish / code-mixed input",
+    "input": "Sir kal assignment submit nahi kar paunga because thoda pending work hai and mujhe viral fever bhi tha.",
+    "action": "say_it_better",
+    "outcome": "more_polite",
+    "context": "professor",
+    "target_language": "en-IN",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["professor", "assignment", "tomorrow", "fever"],
+    "must_not_contain": ["hope this email finds you well", "delve"]
+  },
+  {
+    "id": "ml-02-hinglish-preserve-friend",
+    "category": "Code-mixing preserved (Friend)",
+    "input": "kal assignment submit nahi kar paunga because thoda pending work hai",
+    "action": "say_it_better",
+    "outcome": "warmer",
+    "context": "friend",
+    "target_language": "auto",
+    "preserve_mixed_language": true,
+    "must_contain_any": ["nahi kar paunga", "pending", "assignment"],
+    "must_not_contain": ["Dear Sir", "Dear Professor"]
+  },
+  {
+    "id": "ml-03-marathi-translit",
+    "category": "Transliterated input (Marathi-English)",
+    "input": "Udya office la yeu shakanar nahi because gharche urgent kam ahe.",
+    "action": "translate",
+    "outcome": "more_polite",
+    "context": "employer",
+    "target_language": "en-IN",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["tomorrow", "family", "won't be able"],
+    "must_not_contain": ["shakanar"]
+  },
+  {
+    "id": "ml-04-pure-hindi-devanagari",
+    "category": "Pure native-language input (Hindi)",
+    "input": "क्या आप कृपया मेरा रेज़्यूमे देख सकते हैं?",
+    "action": "translate",
+    "outcome": "more_polite",
+    "context": "recruiter",
+    "target_language": "en-IN",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["resume", "please", "hello", "review"],
+    "must_not_contain": ["delve"]
+  },
+  {
+    "id": "ml-05-mixed-scripts",
+    "category": "Mixed scripts (Devanagari + English)",
+    "input": "Sir कल का lecture miss हो गया because of train delay, notes share कर सकते हैं?",
+    "action": "say_it_better",
+    "outcome": "more_polite",
+    "context": "professor",
+    "target_language": "en-IN",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["professor", "notes", "lecture"],
+    "must_not_contain": ["hope this email finds you well"]
+  },
+  {
+    "id": "ml-06-short-fragment-intent",
+    "category": "Very short fragment (Intent Mode)",
+    "input": "tell professor need two more days project",
+    "action": "intent_mode",
+    "outcome": "more_polite",
+    "context": "professor",
+    "target_language": "en-US",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["professor", "two", "days", "project"],
+    "must_not_contain": ["hope this email finds you well"]
+  },
+  {
+    "id": "ml-07-long-text",
+    "category": "Very long text",
+    "input": "Hi team, I wanted to share a detailed update on the Q4 customer onboarding sprint. Over the past two weeks we migrated 14 enterprise accounts, resolved 9 data import edge cases in the legacy CSV parser, and reduced onboarding time from 4 days to 36 hours. However, two blockers remain: first, the SSO metadata validation endpoint still times out intermittently under concurrent load; second, three pilot customers requested custom Hindi and Marathi email templates before sign-off. If engineering can prioritize the SSO timeout fix by Wednesday, customer success will finish template validation by Thursday afternoon so we stay on track for Monday launch.",
+    "action": "shorten",
+    "outcome": "shorter",
+    "context": "colleague",
+    "target_language": "en-US",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["q4", "onboarding", "sso", "team", "migrated"],
+    "must_not_contain": ["delve"]
+  },
+  {
+    "id": "ml-08-emoji-slang-genz",
+    "category": "Emoji and Gen Z slang",
+    "input": "bhai client keeps asking free changes 😩 idk how to say no nicely",
+    "action": "say_it_better",
+    "outcome": "firmer",
+    "context": "client",
+    "target_language": "en-US",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["client", "changes", "free", "clarify"],
+    "must_not_contain": ["stupid", "idiot"]
+  },
+  {
+    "id": "ml-09-sensitive-emotional",
+    "category": "Sensitive / emotional message (polarity preservation)",
+    "input": "My grandmother was admitted to the hospital last night and I am really worried. Could I please take two days off to be with my family?",
+    "action": "say_it_better",
+    "outcome": "more_polite",
+    "context": "employer",
+    "target_language": "en-IN",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["grandmother", "hospital", "family", "days"],
+    "must_not_contain": ["excited", "happy", "demand"]
+  },
+  {
+    "id": "ml-10-english-to-hindi",
+    "category": "Any-to-any (English -> Hindi Devanagari)",
+    "input": "Sir, I have some pending work so I cannot submit the assignment tomorrow.",
+    "action": "translate",
+    "outcome": "more_polite",
+    "context": "professor",
+    "target_language": "hi",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["असाइनमेंट", "सर", "कल"],
+    "must_not_contain": ["Professor Smith"]
+  }
+]

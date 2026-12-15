@@ -1,0 +1,107 @@
+/* Direction B: Premium Creative Companion — Design Tokens
+   Compatible with both :root (web dashboard) and :host (Extension Shadow DOM).
+   All foreground/background pairs verified >= 4.5:1 (WCAG AA). */
+
+:root,
+:host {
+  /* Typography */
+  --vani-font-editorial: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --vani-font-sans: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --vani-text-xs: 0.75rem;
+  --vani-text-sm: 0.875rem;
+  --vani-text-base: 1rem;
+  --vani-text-lg: 1.1875rem;
+  --vani-text-xl: 1.625rem;
+  --vani-leading-tight: 1.25;
+  --vani-leading-base: 1.55;
+
+  /* Spacing (4px base) */
+  --vani-space-1: 4px;
+  --vani-space-2: 8px;
+  --vani-space-3: 12px;
+  --vani-space-4: 16px;
+  --vani-space-5: 20px;
+  --vani-space-6: 24px;
+  --vani-space-8: 32px;
+
+  /* Radii */
+  --vani-radius-sm: 8px;
+  --vani-radius-md: 10px;
+  --vani-radius-lg: 16px;
+  --vani-radius-xl: 20px;
+  --vani-radius-pill: 9999px;
+
+  /* Motion */
+  --vani-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --vani-duration-fast: 160ms;
+  --vani-duration-base: 260ms;
+
+  /* Light Theme Palette */
+  --vani-bg-canvas: #faf6ee;
+  --vani-bg-surface: #fffdf8;
+  --vani-bg-subtle: #f2ebe0;
+
+  --vani-ink-primary: #1e1915;
+  --vani-ink-secondary: #554c43;
+  --vani-ink-muted: #6b6156;
+
+  --vani-accent-primary: #b34222;
+  --vani-accent-primary-hover: #98361a;
+  --vani-accent-primary-fg: #ffffff;
+  --vani-accent-primary-soft: #faeae5;
+
+  --vani-accent-confirm: #1f5b48;
+  --vani-accent-confirm-hover: #174637;
+  --vani-accent-confirm-fg: #ffffff;
+  --vani-accent-confirm-soft: #e6f2ed;
+  --vani-accent-confirm-soft-fg: #184b3b;
+
+  --vani-danger: #a62626;
+  --vani-danger-soft: #fdf2f2;
+  --vani-danger-border: rgba(166, 38, 38, 0.32);
+
+  --vani-focus-ring: #b34222;
+  --vani-border: rgba(30, 25, 21, 0.14);
+  --vani-border-strong: rgba(30, 25, 21, 0.28);
+  --vani-shadow-card: 0 20px 44px -14px rgba(30, 25, 21, 0.14), 0 1px 3px rgba(30, 25, 21, 0.06);
+}
+
+:root[data-theme='dark'],
+body.dark,
+:host([data-theme='dark']) {
+  --vani-bg-canvas: #171411;
+  --vani-bg-surface: #211c18;
+  --vani-bg-subtle: #2a241e;
+
+  --vani-ink-primary: #f6f0e6;
+  --vani-ink-secondary: #cec4b8;
+  --vani-ink-muted: #a69b8f;
+
+  --vani-accent-primary: #ee7b5a;
+  --vani-accent-primary-hover: #f39074;
+  --vani-accent-primary-fg: #171411;
+  --vani-accent-primary-soft: rgba(238, 123, 90, 0.18);
+
+  --vani-accent-confirm: #5ec29f;
+  --vani-accent-confirm-hover: #77d0b0;
+  --vani-accent-confirm-fg: #171411;
+  --vani-accent-confirm-soft: rgba(94, 194, 159, 0.16);
+  --vani-accent-confirm-soft-fg: #7de0bd;
+
+  --vani-danger: #f87171;
+  --vani-danger-soft: #2f1919;
+  --vani-danger-border: rgba(248, 113, 113, 0.4);
+
+  --vani-focus-ring: #ee7b5a;
+  --vani-border: rgba(246, 240, 230, 0.14);
+  --vani-border-strong: rgba(246, 240, 230, 0.28);
+  --vani-shadow-card: 0 24px 50px -12px rgba(0, 0, 0, 0.58);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  :host {
+    --vani-duration-fast: 0ms;
+    --vani-duration-base: 0ms;
+  }
+}

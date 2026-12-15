@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Vani — Multilingual AI Communication Companion",
+  "version": "0.1.0",
+  "description": "Think in your language. Express yourself in any language—directly inside the fields where you write.",
+  "permissions": ["activeTab", "storage", "contextMenus"],
+  "host_permissions": ["http://127.0.0.1:8000/*", "https://*/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Vani Companion"
+  },
+  "commands": {
+    "trigger-companion": {
+      "suggested_key": {
+        "default": "Alt+Shift+Space"
+      },
+      "description": "Open Vani writing helper for the active field"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
