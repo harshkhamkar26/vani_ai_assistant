@@ -181,3 +181,27 @@ def test_all_contexts_outcomes_and_actions_plus_bad_json_guard():
         parse_provider_json("not valid json", "test-provider")
     assert exc_info.value.code == "INVALID_AI_RESPONSE"
 
+
+def test_two_way_bridge_channels_and_webhook_reply():
+    client = make_test_client()
+    ch = client.get("/v1/bridge/channels")
+    assert ch.status_code == 200
+    assert any(c["id"] == "whatsapp_business" for c in ch.json()["channels"])
+
+    r = client.post(
+        "/v1/bridge/webhook/whatsapp_business",
+        json={
+            "sender_name": "Kulkarni Sir",
+            "incoming_message": "Can we push the release to Friday?",
+            "draft_intent": "say monday is safer because testing needs time",
+            "context": "client",
+            "target_language": "en-IN",
+        },
+    )
+    assert r.status_code == 200
+    data = r.json()
+    assert data["requires_user_confirmation"] is True
+    assert data["channel"] == "whatsapp_business"
+    assert data["transform"]["primary"]["text"]
+    assert data["return_path"]["deep_link_url"].startswith("https://wa.me/?text=")
+

@@ -2,6 +2,7 @@ import sqlite3
 import time
 import uuid
 from typing import Optional
+from urllib.parse import quote
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from .auth import (
@@ -20,6 +21,11 @@ from .rate_limit import SlidingWindowRateLimiter
 from .schemas import (
     AuthSession,
     AuthUser,
+    BridgeChannel,
+    BridgeReturnPath,
+    BridgeWebhookRequest,
+    BridgeWebhookResponse,
+    CommunicationContext,
     LoginRequest,
     RegisterRequest,
     SitePermission,
@@ -29,6 +35,48 @@ from .schemas import (
     TransformResponse,
     UserPreferences,
 )
+
+CHANNEL_DEFAULT_CONTEXT: dict[BridgeChannel, CommunicationContext] = {
+    "whatsapp_business": "customer_support",
+    "telegram": "friend",
+    "slack": "colleague",
+    "gmail": "professor",
+    "linkedin": "recruiter",
+    "x": "social_media",
+}
+
+
+def _build_return_path(channel: BridgeChannel, suggested_text: str) -> BridgeReturnPath:
+    encoded = quote(suggested_text)
+    if channel == "whatsapp_business":
+        return BridgeReturnPath(
+            mode="deep_link",
+            deep_link_url=f"https://wa.me/?text={encoded}",
+            summary="Open WhatsApp with reply prefilled, or inject directly in WhatsApp Web via Chrome Extension.",
+        )
+    if channel == "gmail":
+        return BridgeReturnPath(
+            mode="deep_link",
+            deep_link_url=f"https://mail.google.com/mail/?view=cm&fs=1&body={encoded}",
+            summary="Open Gmail compose prefilled, or insert directly into Gmail via Chrome Extension.",
+        )
+    if channel == "linkedin":
+        return BridgeReturnPath(
+            mode="deep_link",
+            deep_link_url=f"https://www.linkedin.com/feed/?shareActive=true&text={encoded}",
+            summary="Inject directly into LinkedIn via Chrome Extension or open LinkedIn composer.",
+        )
+    if channel == "x":
+        return BridgeReturnPath(
+            mode="deep_link",
+            deep_link_url=f"https://x.com/intent/tweet?text={encoded}",
+            summary="Open X post/reply intent prefilled, or inject directly on x.com via Chrome Extension.",
+        )
+    return BridgeReturnPath(
+        mode="webhook_reply",
+        deep_link_url=None,
+        summary=f"Ready for human-approved webhook dispatch back to {channel}.",
+    )
 
 
 def create_app(
@@ -92,11 +140,10 @@ def create_app(
         token = create_access_token(user.id, user.email, cfg.jwt_secret)
         return AuthSession(access_token=token, user=user)
 
-    @app.post("/v1/transform", response_model=TransformResponse)
-    async def transform_text(
+    async def _run_transform_pipeline(
         body: TransformRequest,
         request: Request,
-        user_id: Optional[str] = Depends(get_optional_user_id),
+        user_id: Optional[str],
     ) -> TransformResponse:
         client_host = request.client.host if request.client else "unknown"
         subject_key = f"user:{user_id}" if user_id else f"anon:{client_host}"
@@ -157,6 +204,54 @@ def create_app(
             provider=result.provider,
             model=result.model,
             latency_ms=elapsed_ms,
+        )
+
+    @app.post("/v1/transform", response_model=TransformResponse)
+    async def transform_text(
+        body: TransformRequest,
+        request: Request,
+        user_id: Optional[str] = Depends(get_optional_user_id),
+    ) -> TransformResponse:
+        return await _run_transform_pipeline(body, request, user_id)
+
+    @app.get("/v1/bridge/channels")
+    async def list_bridge_channels() -> dict:
+        return {
+            "channels": [
+                {"id": "whatsapp_business", "name": "WhatsApp Web & Business", "two_way_mode": "Extension Overlay + Deep Link + Cloud Webhook"},
+                {"id": "gmail", "name": "Gmail", "two_way_mode": "Extension Thread Reader + Compose Insert"},
+                {"id": "linkedin", "name": "LinkedIn", "two_way_mode": "Extension In-Page Overlay + Share Launcher"},
+                {"id": "x", "name": "X (Twitter)", "two_way_mode": "Extension In-Page Overlay + Reply Intent"},
+                {"id": "slack", "name": "Slack", "two_way_mode": "Extension Overlay + Slash Webhook"},
+                {"id": "telegram", "name": "Telegram", "two_way_mode": "Bot Webhook Drafts (Requires Confirmation)"},
+            ]
+        }
+
+    @app.post("/v1/bridge/webhook/{channel}", response_model=BridgeWebhookResponse)
+    async def bridge_webhook_reply(
+        channel: BridgeChannel,
+        body: BridgeWebhookRequest,
+        request: Request,
+        user_id: Optional[str] = Depends(get_optional_user_id),
+    ) -> BridgeWebhookResponse:
+        resolved_context = body.context or CHANNEL_DEFAULT_CONTEXT[channel]
+        seed_text = body.draft_intent.strip() or body.incoming_message.strip()
+        tx_req = TransformRequest(
+            text=seed_text,
+            action="generate_reply",
+            context=resolved_context,
+            target_language=body.target_language,
+            preserve_mixed_language=body.preserve_mixed_language,
+            incoming_message=body.incoming_message,
+            client_platform="web_dashboard",
+        )
+        tx = await _run_transform_pipeline(tx_req, request, user_id)
+        return BridgeWebhookResponse(
+            channel=channel,
+            sender_name=body.sender_name,
+            requires_user_confirmation=True,
+            transform=tx,
+            return_path=_build_return_path(channel, tx.primary.text),
         )
 
     @app.get("/v1/preferences", response_model=UserPreferences)

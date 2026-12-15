@@ -8,15 +8,12 @@
 
 ## 1. The Three Explored Directions (Clickable Prototypes)
 
-- **Launcher:** [`prototypes/index.html`](../prototypes/index.html)
-- **Direction A — Minimal and Invisible:** [`prototypes/prototype-a-minimal-invisible.html`](../prototypes/prototype-a-minimal-invisible.html)  
-  Monochrome whisper-UI (`Inter` + `JetBrains Mono`, `#FFFFFF`/`#18181B`, `1px` hairlines), summoned only on demand with a 4-action pill, strikethrough diff card, 310px utility popup, and Swiss single-column settings.
-- **Direction B — Premium Creative Companion:** [`prototypes/prototype-b-editorial-companion.html`](../prototypes/prototype-b-editorial-companion.html)  
-  Warm ink-on-parchment editorial aesthetic (`Fraunces` optical serif + `Plus Jakarta Sans`, `#FAF6EE` parchment, `#1E1915` espresso ink, `#B34222` terracotta, `#1F5B48` deep botanical sage), plain human-outcome labels, reassuring 1-line explanations, asymmetric studio settings with live voice preview, and ≥44px mobile controls.
-- **Direction C — Intelligent Workspace:** [`prototypes/prototype-c-intelligent-workspace.html`](../prototypes/prototype-c-intelligent-workspace.html)  
-  Structured precision command deck (`IBM Plex Sans` + `IBM Plex Mono`, `#EEF2F7` cool slate, `#1D4ED8` cobalt + `#0F766E` teal), 2-tier contextual language ribbon, side-by-side split workbench highlighting code-mixed tokens, and a multi-pane matrix dashboard.
+- **React Design Lab (Consolidated from Phase 3 Prototypes):** [`apps/web/src/components/DesignSystemReactView.tsx`](../apps/web/src/components/DesignSystemReactView.tsx)
+- **Direction A — Minimal and Invisible:** Monochrome whisper-UI (`Inter` + `JetBrains Mono`, `#FFFFFF`/`#18181B`, `1px` hairlines), summoned only on demand.
+- **Direction B — Premium Creative Companion:** Warm ink-on-parchment editorial aesthetic (`Fraunces` optical serif + `Plus Jakarta Sans`, `#FAF6EE` parchment, `#1E1915` espresso ink, `#B34222` terracotta, `#1F5B48` deep botanical sage), plain human-outcome labels, reassuring 1-line explanations, and ≥44px mobile ergonomics.
+- **Direction C — Intelligent Workspace:** Structured precision command deck (`IBM Plex Sans` + `IBM Plex Mono`, `#EEF2F7` cool slate, `#1D4ED8` cobalt + `#0F766E` teal).
 
-Each prototype implements all 5 required views interactively: (1) Floating toolbar over a mock text field, (2) Suggestion card with Original-vs-Improved comparison, (3) Extension popup, (4) Settings/dashboard screen, and (5) 390px mobile view.
+All interactive Direction A / B / C comparisons, component states, and mobile previews now live cleanly inside the unified React dashboard (`Design & UI` tab) rather than duplicated standalone HTML files.
 
 ---
 

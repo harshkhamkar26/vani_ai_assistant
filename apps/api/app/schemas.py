@@ -129,3 +129,37 @@ class AuthSession(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     user: AuthUser
+
+
+BridgeChannel = Literal[
+    "whatsapp_business",
+    "telegram",
+    "slack",
+    "gmail",
+    "linkedin",
+    "x",
+]
+
+
+class BridgeWebhookRequest(BaseModel):
+    channel: Optional[BridgeChannel] = None
+    sender_name: Optional[str] = Field(default=None, max_length=120)
+    incoming_message: str = Field(..., min_length=1, max_length=4000)
+    draft_intent: str = Field(default="", max_length=4000)
+    context: Optional[CommunicationContext] = None
+    target_language: str = "auto"
+    preserve_mixed_language: bool = False
+
+
+class BridgeReturnPath(BaseModel):
+    mode: Literal["extension_inject", "webhook_reply", "deep_link"]
+    deep_link_url: Optional[str] = None
+    summary: str
+
+
+class BridgeWebhookResponse(BaseModel):
+    channel: BridgeChannel
+    sender_name: Optional[str] = None
+    requires_user_confirmation: bool = True
+    transform: TransformResponse
+    return_path: BridgeReturnPath

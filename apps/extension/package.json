@@ -7,8 +7,14 @@
     "typecheck": "tsc -p tsconfig.json",
     "build": "node build.mjs"
   },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
   "devDependencies": {
     "@types/chrome": "^0.0.287",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
     "esbuild": "^0.24.2",
     "typescript": "^5.7.2"
   }

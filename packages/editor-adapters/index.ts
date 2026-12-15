@@ -10,7 +10,10 @@ export {
   RichSiteAdapter,
   StandardInputAdapter,
   UndoRedoManager,
+  buildSocialDeepLink,
+  readIncomingContextFromHost,
   resolveEditorAdapter,
   type EditorAdapter,
   type ReplaceResult,
+  type SocialDeepLinkChannel,
 } from './adapters';

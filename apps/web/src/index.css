@@ -12,3 +12,51 @@ body {
   font-family: var(--vani-font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+/* React Bits lightweight keyframes (Direction B calm motion + reduced-motion guard) */
+.rb-split-word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: rb-word-rise var(--vani-duration-base) var(--vani-ease) forwards;
+}
+@keyframes rb-word-rise {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rb-shiny-text {
+  background: linear-gradient(
+    110deg,
+    var(--vani-accent-primary) 25%,
+    var(--vani-ink-primary) 50%,
+    var(--vani-accent-primary) 75%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rb-shiny-sweep 3.2s linear infinite;
+}
+@keyframes rb-shiny-sweep {
+  0% { background-position: 180% 0; }
+  100% { background-position: -40% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-split-word {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+  .rb-shiny-text {
+    animation: none;
+    background: none;
+    color: var(--vani-accent-primary);
+  }
+  .rb-dock-btn {
+    transform: none !important;
+  }
+}

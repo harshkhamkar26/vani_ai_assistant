@@ -168,3 +168,33 @@ export interface ApiErrorPayload {
   user_message: string;
   retryable: boolean;
 }
+
+export type BridgeChannel =
+  | 'whatsapp_business'
+  | 'telegram'
+  | 'slack'
+  | 'gmail'
+  | 'linkedin'
+  | 'x';
+
+export interface BridgeWebhookRequest {
+  channel: BridgeChannel;
+  sender_name?: string;
+  incoming_message: string;
+  draft_intent?: string;
+  context?: CommunicationContext;
+  target_language?: string;
+  preserve_mixed_language?: boolean;
+}
+
+export interface BridgeWebhookResponse {
+  channel: BridgeChannel;
+  sender_name?: string | null;
+  requires_user_confirmation: true;
+  transform: TransformResponse;
+  return_path: {
+    mode: 'extension_inject' | 'webhook_reply' | 'deep_link';
+    deep_link_url?: string | null;
+    summary: string;
+  };
+}

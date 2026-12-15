@@ -11,6 +11,7 @@
   </style>
 </head>
 <body>
+  <div data-vani-incoming="true">Incoming WhatsApp message: Can we push release to Friday?</div>
   <form id="plainForm">
     <input id="plainInput" type="text" value="tell manager need one more day" aria-label="Plain text input" />
     <textarea id="plainTextarea" aria-label="Plain textarea">Sir kal assignment submit nahi kar paunga because thoda pending work hai.</textarea>
@@ -28,6 +29,7 @@
           if (msg.type === 'CHECK_SITE_ALLOWED') {
             cb({ allowed: true, isSensitive: false });
           } else if (msg.type === 'RUN_TRANSFORM') {
+            window.__lastTransformPayload = msg.payload;
             cb({
               ok: true,
               data: {
@@ -53,12 +55,15 @@
   </script>
   <script type="module" src="../apps/extension/dist/content.js"></script>
   <script type="module">
-    window.addEventListener('load', () => {
+    const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    window.addEventListener('load', async () => {
       const results = {};
       // 1. Test password field is blocked
       const pw = document.getElementById('secretPass');
       pw.focus();
       window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      await waitMs(40);
       results.passwordBlocked = !document.querySelector('vani-companion-host');
 
       // 2. Test textarea summoning, Shadow DOM style isolation, Replace, and Undo
@@ -66,52 +71,57 @@
       const originalVal = ta.value;
       ta.focus();
       window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      await waitMs(120);
 
-      setTimeout(() => {
-        const host = document.querySelector('vani-companion-host');
-        const sr = host && host.shadowRoot;
-        const replaceBtn = sr && sr.getElementById('vani-replace');
-        const computedBg = replaceBtn ? getComputedStyle(replaceBtn).backgroundColor : 'none';
-        const computedSpacing = replaceBtn ? getComputedStyle(replaceBtn).letterSpacing : 'none';
-        results.shadowMounted = Boolean(sr);
-        results.styleIsolated = computedBg !== 'rgb(255, 0, 0)' && computedSpacing !== '8px';
+      const host = document.querySelector('vani-companion-host');
+      const sr = host && host.shadowRoot;
+      const replaceBtn = sr && sr.getElementById('vani-replace');
+      const computedBg = replaceBtn ? getComputedStyle(replaceBtn).backgroundColor : 'none';
+      const computedSpacing = replaceBtn ? getComputedStyle(replaceBtn).letterSpacing : 'none';
+      results.shadowMounted = Boolean(sr);
+      results.styleIsolated = computedBg !== 'rgb(255, 0, 0)' && computedSpacing !== '8px';
 
-        if (replaceBtn) replaceBtn.click();
-        results.replacedText = ta.value === 'Dear Professor, I cannot submit tomorrow due to pending work.';
+      replaceBtn?.click();
+      await waitMs(50);
+      results.replacedText = ta.value === 'Dear Professor, I cannot submit tomorrow due to pending work.';
 
-        const undoBtn = sr && sr.getElementById('vani-undo');
-        if (undoBtn) undoBtn.click();
-        results.undidText = ta.value === originalVal;
+      sr?.getElementById('vani-undo')?.click();
+      await waitMs(50);
+      results.undidText = ta.value === originalVal;
 
-        // 3. Test plain <input type="text"> and <div contenteditable="true">
-        const inp = document.getElementById('plainInput');
-        inp.focus();
-        window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
-        setTimeout(() => {
-          sr.getElementById('vani-replace')?.click();
-          results.inputReplaced = inp.value.includes('Dear Professor');
-          sr.getElementById('vani-undo')?.click();
-          results.inputUndid = inp.value === 'tell manager need one more day';
+      // 3. Test plain <input type="text">
+      const inp = document.getElementById('plainInput');
+      inp.focus();
+      window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      await waitMs(120);
+      sr?.getElementById('vani-replace')?.click();
+      await waitMs(50);
+      results.inputReplaced = inp.value.includes('Dear Professor');
+      sr?.getElementById('vani-undo')?.click();
+      await waitMs(50);
+      results.inputUndid = inp.value === 'tell manager need one more day';
 
-          const ce = document.getElementById('plainEditable');
-          ce.focus();
-          window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
-          setTimeout(() => {
-            sr.getElementById('vani-replace')?.click();
-            results.contentEditableReplaced = ce.textContent.includes('Dear Professor');
-            sr.getElementById('vani-undo')?.click();
-            results.contentEditableUndid = ce.textContent === 'hi mam apply kiya tha internship ke liye';
+      // 4. Test <div contenteditable="true">
+      const ce = document.getElementById('plainEditable');
+      ce.focus();
+      window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      await waitMs(120);
+      sr?.getElementById('vani-replace')?.click();
+      await waitMs(50);
+      results.contentEditableReplaced = ce.textContent.includes('Dear Professor');
+      sr?.getElementById('vani-undo')?.click();
+      await waitMs(50);
+      results.contentEditableUndid = ce.textContent === 'hi mam apply kiya tha internship ke liye';
 
-            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-            results.escapeDismissed = sr.getElementById('vani-container').innerHTML === '';
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await waitMs(80);
+      results.incomingCaptured = Boolean(window.__lastTransformPayload?.incoming_message?.includes('Friday'));
+      results.escapeDismissed = sr.getElementById('vani-container').innerHTML === '';
 
-            const out = document.createElement('pre');
-            out.id = 'harness-results';
-            out.textContent = JSON.stringify(results);
-            document.body.appendChild(out);
-          }, 100);
-        }, 100);
-      }, 150);
+      const out = document.createElement('pre');
+      out.id = 'harness-results';
+      out.textContent = JSON.stringify(results);
+      document.body.appendChild(out);
     });
   </script>
 </body>

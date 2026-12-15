@@ -1,6 +1,8 @@
 import type {
   ApiErrorPayload,
   AuthSession,
+  BridgeWebhookRequest,
+  BridgeWebhookResponse,
   SitePermission,
   TransformRequest,
   TransformResponse,
@@ -145,5 +147,12 @@ export class VaniClient {
 
   health(): Promise<{ status: string; provider: string }> {
     return this.request<{ status: string; provider: string }>('/v1/health', { method: 'GET' });
+  }
+
+  bridgeReply(payload: BridgeWebhookRequest): Promise<BridgeWebhookResponse> {
+    return this.request<BridgeWebhookResponse>(`/v1/bridge/webhook/${payload.channel}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   }
 }

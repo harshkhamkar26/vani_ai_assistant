@@ -12,6 +12,13 @@ import {
   type WritingAction,
 } from '../../../packages/shared-types/index';
 import { VaniApiError, VaniClient } from '../../../packages/sdk-client/index';
+import { ClickSpark } from './components/reactbits/ClickSpark';
+import { Dock } from './components/reactbits/Dock';
+import { ShinyText } from './components/reactbits/ShinyText';
+import { SplitText } from './components/reactbits/SplitText';
+import { SpotlightCard } from './components/reactbits/SpotlightCard';
+import { SocialBridgeView } from './components/SocialBridgeView';
+import { DesignSystemReactView } from './components/DesignSystemReactView';
 
 const API_URL = import.meta.env.VITE_API_BASE_URL || '';
 const TOKEN_KEY = 'vani_auth_token';
@@ -33,7 +40,7 @@ const DEFAULT_PREFS: UserPreferences = {
   ],
 };
 
-type TabKey = 'studio' | 'languages' | 'privacy' | 'account';
+type TabKey = 'studio' | 'bridge' | 'languages' | 'privacy' | 'design' | 'account';
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>('studio');
@@ -87,6 +94,20 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    window.postMessage(
+      {
+        type: 'VANI_BRIDGE_SYNC',
+        apiBaseUrl: window.location.origin.includes('localhost')
+          ? 'http://127.0.0.1:8000'
+          : window.location.origin,
+        authToken: token,
+        preferences: prefs,
+      },
+      window.location.origin
+    );
+  }, [token, prefs]);
 
   useEffect(() => {
     if (!token) return;
@@ -212,13 +233,13 @@ export default function App() {
   }
 
   return (
-    <div className="vani-root min-h-screen bg-vani-canvas text-vani-ink">
+    <ClickSpark sparkColor={theme === 'dark' ? '#EE7B5A' : '#B34222'} className="vani-root min-h-screen bg-vani-canvas text-vani-ink">
       <header className="sticky top-0 z-30 border-b border-[var(--vani-border)] bg-[var(--vani-bg-surface)] px-6 py-3">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4">
           <div className="flex items-baseline gap-3">
             <span className="font-editorial text-xl font-medium tracking-tight">Vani Studio</span>
-            <span className="rounded-full bg-[var(--vani-accent-primary-soft)] px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-vani-terracotta">
-              Think &amp; Express
+            <span className="rounded-full bg-[var(--vani-accent-primary-soft)] px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider">
+              <ShinyText text="Think & Express" />
             </span>
           </div>
 
@@ -226,8 +247,10 @@ export default function App() {
             {(
               [
                 ['studio', 'Writing Studio'],
+                ['bridge', 'Two-Way Bridge'],
                 ['languages', 'Languages & Voice'],
                 ['privacy', 'Privacy & Sites'],
+                ['design', 'Design & UI'],
                 ['account', token ? 'Account' : 'Sign In'],
               ] as const
             ).map(([key, label]) => (
@@ -258,14 +281,14 @@ export default function App() {
           <section className="space-y-6" aria-label="Writing Studio">
             <div>
               <h1 className="font-editorial text-3xl font-normal">
-                Think in your language. <em className="text-vani-terracotta">Say it naturally.</em>
+                <SplitText text="Think in your language." accentSuffix="Say it naturally." />
               </h1>
               <p className="mt-1 text-sm text-vani-inkSoft">
                 Type a rough Hinglish, regional, or English thought below and test how Vani adapts it for any relationship.
               </p>
             </div>
 
-            <div className="rounded-vaniLg border border-[var(--vani-border)] bg-vani-surface p-6 shadow-[var(--vani-shadow-card)]">
+            <SpotlightCard className="rounded-vaniLg border border-[var(--vani-border)] bg-vani-surface p-6 shadow-[var(--vani-shadow-card)]">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--vani-border)] pb-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <label htmlFor="ctx-select" className="text-sm font-semibold text-vani-inkSoft">
@@ -316,62 +339,63 @@ export default function App() {
                 className="w-full rounded-vaniMd border border-[var(--vani-border)] bg-vani-canvas p-4 text-base text-vani-ink"
               />
 
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={loading || !draft.trim()}
-                  onClick={() => {
-                    setAction('say_it_better');
-                    runTransform('say_it_better', outcome);
-                  }}
-                  className={`vani-btn vani-btn--primary ${loading && action === 'say_it_better' ? 'is-loading' : ''}`}
-                >
-                  Say It Better
-                </button>
-                <button
-                  type="button"
-                  disabled={loading || !draft.trim()}
-                  onClick={() => {
-                    setAction('intent_mode');
-                    runTransform('intent_mode');
-                  }}
-                  className="vani-btn vani-btn--secondary"
-                >
-                  Turn Idea into Message
-                </button>
-                <button
-                  type="button"
-                  disabled={loading || !draft.trim()}
-                  onClick={() => {
-                    setAction('fix_grammar');
-                    runTransform('fix_grammar');
-                  }}
-                  className="vani-btn vani-btn--secondary"
-                >
-                  Fix (Keep Voice)
-                </button>
-                <button
-                  type="button"
-                  disabled={loading || !draft.trim()}
-                  onClick={() => {
-                    setAction('translate');
-                    runTransform('translate');
-                  }}
-                  className="vani-btn vani-btn--secondary"
-                >
-                  Translate
-                </button>
-                <button
-                  type="button"
-                  disabled={loading || !draft.trim()}
-                  onClick={() => {
-                    setAction('explain');
-                    runTransform('explain');
-                  }}
-                  className="vani-btn vani-btn--secondary"
-                >
-                  Explain
-                </button>
+              <div className="mt-3">
+                <Dock
+                  ariaLabel="Writing actions"
+                  items={[
+                    {
+                      id: 'say_it_better',
+                      label: loading && action === 'say_it_better' ? 'Refining…' : 'Say It Better',
+                      active: action === 'say_it_better',
+                      disabled: loading || !draft.trim(),
+                      onClick: () => {
+                        setAction('say_it_better');
+                        runTransform('say_it_better', outcome);
+                      },
+                    },
+                    {
+                      id: 'intent_mode',
+                      label: 'Turn Idea into Message',
+                      badge: '5x',
+                      active: action === 'intent_mode',
+                      disabled: loading || !draft.trim(),
+                      onClick: () => {
+                        setAction('intent_mode');
+                        runTransform('intent_mode');
+                      },
+                    },
+                    {
+                      id: 'fix_grammar',
+                      label: 'Fix (Keep Voice)',
+                      active: action === 'fix_grammar',
+                      disabled: loading || !draft.trim(),
+                      onClick: () => {
+                        setAction('fix_grammar');
+                        runTransform('fix_grammar');
+                      },
+                    },
+                    {
+                      id: 'translate',
+                      label: 'Translate',
+                      active: action === 'translate',
+                      disabled: loading || !draft.trim(),
+                      onClick: () => {
+                        setAction('translate');
+                        runTransform('translate');
+                      },
+                    },
+                    {
+                      id: 'explain',
+                      label: 'Explain',
+                      active: action === 'explain',
+                      disabled: loading || !draft.trim(),
+                      onClick: () => {
+                        setAction('explain');
+                        runTransform('explain');
+                      },
+                    },
+                  ]}
+                />
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -403,7 +427,7 @@ export default function App() {
                   className="w-full rounded-vaniMd border border-[var(--vani-border)] bg-vani-canvas px-3 py-2 text-sm text-vani-ink"
                 />
               </div>
-            </div>
+            </SpotlightCard>
 
             {apiError && (
               <div className="vani-alert-error" role="alert">
@@ -504,6 +528,10 @@ export default function App() {
               </article>
             )}
           </section>
+        )}
+
+        {tab === 'bridge' && (
+          <SocialBridgeView client={client} prefs={prefs} token={token} />
         )}
 
         {tab === 'languages' && (
@@ -685,6 +713,8 @@ export default function App() {
           </section>
         )}
 
+        {tab === 'design' && <DesignSystemReactView />}
+
         {tab === 'account' && (
           <section className="mx-auto max-w-md rounded-vaniLg border border-[var(--vani-border)] bg-vani-surface p-6 shadow-[var(--vani-shadow-card)]">
             {token ? (
@@ -762,6 +792,6 @@ export default function App() {
           </section>
         )}
       </main>
-    </div>
+    </ClickSpark>
   );
 }

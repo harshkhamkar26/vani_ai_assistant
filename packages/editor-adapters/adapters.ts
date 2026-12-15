@@ -8,6 +8,7 @@ export interface EditorAdapter {
   readonly id: string;
   matches(el: HTMLElement, hostname: string): boolean;
   readText(el: HTMLElement): string;
+  readIncomingContext?(el: HTMLElement): string | null;
   replaceText(el: HTMLElement, nextText: string): ReplaceResult;
 }
 
@@ -120,10 +121,59 @@ export const RichSiteAdapter: EditorAdapter = {
   readText(el) {
     return el.innerText || el.textContent || '';
   },
+  readIncomingContext(el) {
+    return readIncomingContextFromHost(typeof location !== 'undefined' ? location.hostname : '', el);
+  },
   replaceText(el, nextText) {
     return replaceContentEditable(el, nextText);
   },
 };
+
+const INCOMING_SELECTORS_BY_HOST: ReadonlyArray<{ hostMatch: string; selectors: string[] }> = [
+  { hostMatch: 'web.whatsapp.com', selectors: ['.message-in .selectable-text', '[data-testid="msg-container"] .selectable-text'] },
+  { hostMatch: 'mail.google.com', selectors: ['.a3s.aiL', '[data-message-id] .ii'] },
+  { hostMatch: 'outlook.', selectors: ['[aria-label="Message body"]', '.ReadingPaneContent'] },
+  { hostMatch: 'linkedin.com', selectors: ['.msg-s-event-listitem__body', '.feed-shared-update-v2__description'] },
+  { hostMatch: 'slack.com', selectors: ['[data-qa="message_text"]', '.c-message_kit__text'] },
+  { hostMatch: 'x.com', selectors: ['[data-testid="tweetText"]', '[data-testid="messageEntry"]'] },
+  { hostMatch: 'twitter.com', selectors: ['[data-testid="tweetText"]', '[data-testid="messageEntry"]'] },
+];
+
+export function readIncomingContextFromHost(hostname: string, activeEl?: HTMLElement | null): string | null {
+  if (typeof document === 'undefined') return null;
+  const host = hostname.toLowerCase();
+  const hostEntry = INCOMING_SELECTORS_BY_HOST.find((entry) => host.includes(entry.hostMatch));
+  const candidates = [
+    ...(hostEntry?.selectors ?? []),
+    '[data-vani-incoming]',
+    '[data-incoming-message]',
+  ];
+
+  for (const selector of candidates) {
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector));
+    const filtered = nodes.filter((node) => !activeEl || !activeEl.contains(node));
+    const lastNode = filtered[filtered.length - 1];
+    const text = (lastNode?.innerText || lastNode?.textContent || '').trim();
+    if (text) return text.slice(0, 1200);
+  }
+  return null;
+}
+
+export type SocialDeepLinkChannel = 'whatsapp' | 'gmail' | 'x' | 'linkedin';
+
+export function buildSocialDeepLink(channel: SocialDeepLinkChannel, text: string, subject = 'Quick note'): string {
+  const encoded = encodeURIComponent(text);
+  switch (channel) {
+    case 'whatsapp':
+      return `https://wa.me/?text=${encoded}`;
+    case 'gmail':
+      return `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encoded}`;
+    case 'x':
+      return `https://x.com/intent/tweet?text=${encoded}`;
+    case 'linkedin':
+      return `https://www.linkedin.com/feed/?shareActive=true&text=${encoded}`;
+  }
+}
 
 export const ADAPTER_REGISTRY: readonly EditorAdapter[] = [
   GoogleDocsFallbackAdapter,
