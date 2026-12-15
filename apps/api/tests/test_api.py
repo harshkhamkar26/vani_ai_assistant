@@ -205,3 +205,44 @@ def test_two_way_bridge_channels_and_webhook_reply():
     assert data["transform"]["primary"]["text"]
     assert data["return_path"]["deep_link_url"].startswith("https://wa.me/?text=")
 
+
+def test_evolution_emotions_voice_and_cross_platform_clients():
+    client = make_test_client()
+    for emotion in ["more_confident", "more_assertive", "more_diplomatic", "more_empathetic"]:
+        r = client.post(
+            "/v1/transform",
+            json={
+                "text": "tell sir i cant submit project today need more time",
+                "action": "say_it_better",
+                "outcome": emotion,
+                "context": "professor",
+                "style_preference": "professional",
+                "client_platform": "windows_desktop",
+            },
+        )
+        assert r.status_code == 200
+        assert r.json()["latency_ms"] >= 1
+
+    voice = client.post(
+        "/v1/transform",
+        json={
+            "text": "um hello like kal nahi aa paunga sir thoda kaam hai",
+            "action": "voice_polish",
+            "context": "employer",
+            "client_platform": "android_ime",
+        },
+    )
+    assert voice.status_code == 200
+    assert "um " not in voice.json()["primary"]["text"].lower()
+
+    ios = client.post(
+        "/v1/transform",
+        json={
+            "text": "kal nahi aa paunga sir thoda kaam hai",
+            "context": "employer",
+            "client_platform": "ios_keyboard",
+        },
+    )
+    assert ios.status_code == 200
+    assert "commitments" in ios.json()["primary"]["text"]
+

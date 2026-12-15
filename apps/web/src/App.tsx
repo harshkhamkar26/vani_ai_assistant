@@ -2,15 +2,18 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   COMMUNICATION_CONTEXTS,
   SAY_IT_BETTER_OUTCOMES,
+  STYLE_PREFERENCES,
   SUPPORTED_LANGUAGES,
   type AuthSession,
   type CommunicationContext,
   type SayItBetterOutcome,
   type SitePermission,
+  type StylePreference,
   type TransformResponse,
   type UserPreferences,
   type WritingAction,
 } from '../../../packages/shared-types/index';
+import { suggestActionForText } from '../../../packages/editor-adapters/index';
 import { VaniApiError, VaniClient } from '../../../packages/sdk-client/index';
 import { ClickSpark } from './components/reactbits/ClickSpark';
 import { Dock } from './components/reactbits/Dock';
@@ -30,6 +33,8 @@ const DEFAULT_PREFS: UserPreferences = {
   regional_variety: 'en-IN',
   preserve_mixed_language: true,
   theme: 'light',
+  tone_preference: 'balanced',
+  preferred_shortcut: 'Alt+Shift+Space',
   style_opt_in: false,
   style_notes: '',
   context_rules: [
@@ -73,6 +78,11 @@ export default function App() {
   const [showAllVariants, setShowAllVariants] = useState(false);
   const [undoStack, setUndoStack] = useState<string[]>([]);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [showMoreEmotions, setShowMoreEmotions] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+
+  const smartHint = useMemo(() => suggestActionForText(draft, false), [draft]);
 
   // Preferences & Privacy state
   const [prefs, setPrefs] = useState<UserPreferences>(DEFAULT_PREFS);
@@ -142,6 +152,7 @@ export default function App() {
         thinking_language: prefs.thinking_language,
         regional_variety: prefs.regional_variety,
         preserve_mixed_language: prefs.preserve_mixed_language,
+        style_preference: prefs.tone_preference,
         custom_instruction: customNote.trim() || null,
         variant_count: 5,
         client_platform: 'web_dashboard',
@@ -153,6 +164,51 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function startVoiceDictation() {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      };
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceNote('Browser voice dictation unavailable here—type rough spoken words directly and click Voice Polish.');
+      return;
+    }
+    setVoiceNote('Listening… speak naturally in your language.');
+    setListening(true);
+    const rec = new SpeechRec();
+    rec.lang = prefs.thinking_language.startsWith('hi') ? 'hi-IN' : 'en-IN';
+    rec.interimResults = false;
+    rec.onresult = (ev) => {
+      const spoken = ev.results?.[0]?.[0]?.transcript?.trim() || '';
+      if (spoken) {
+        setDraft(spoken);
+        setAction('voice_polish');
+        void runTransform('voice_polish', outcome);
+      }
+      setVoiceNote(spoken ? `Captured speech: "${spoken}"` : null);
+    };
+    rec.onerror = () => {
+      setVoiceNote('Microphone access denied or idle—no audio saved.');
+    };
+    rec.onend = () => setListening(false);
+    rec.start();
   }
 
   const allOptions = useMemo(() => {
@@ -394,13 +450,59 @@ export default function App() {
                         runTransform('explain');
                       },
                     },
+                    {
+                      id: 'voice_polish',
+                      label: listening ? 'Listening…' : 'Voice Polish',
+                      badge: 'Mic',
+                      active: action === 'voice_polish' || listening,
+                      disabled: loading,
+                      onClick: () => {
+                        if (draft.trim()) {
+                          setAction('voice_polish');
+                          runTransform('voice_polish', outcome);
+                        } else {
+                          startVoiceDictation();
+                        }
+                      },
+                    },
                   ]}
                 />
               </div>
 
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-vaniMd border border-[var(--vani-border)] bg-[var(--vani-bg-subtle)] px-3 py-2 text-xs">
+                <span>
+                  <strong className="text-vani-terracotta">Smart Suggestion:</strong> {smartHint.label}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={loading || !draft.trim()}
+                    onClick={() => {
+                      const nextOutcome = smartHint.outcome ?? outcome;
+                      setAction(smartHint.action);
+                      if (smartHint.outcome) setOutcome(smartHint.outcome);
+                      runTransform(smartHint.action, nextOutcome);
+                    }}
+                    className="vani-btn vani-btn--confirm"
+                    style={{ minHeight: '30px', padding: '4px 10px', fontSize: '12px' }}
+                  >
+                    Apply Suggestion
+                  </button>
+                  <button
+                    type="button"
+                    onClick={startVoiceDictation}
+                    className="vani-btn vani-btn--secondary"
+                    style={{ minHeight: '30px', padding: '4px 10px', fontSize: '12px' }}
+                  >
+                    {listening ? 'Listening…' : 'Speak (Mic)'}
+                  </button>
+                </div>
+              </div>
+              {voiceNote && <p className="mt-2 text-xs font-medium text-vani-inkSoft">{voiceNote}</p>}
+
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-vani-inkMuted">Outcome:</span>
-                {SAY_IT_BETTER_OUTCOMES.map((o) => (
+                <span className="text-xs font-bold uppercase tracking-wider text-vani-inkMuted">Outcome &amp; Emotion:</span>
+                {SAY_IT_BETTER_OUTCOMES.filter((o) => showMoreEmotions || o.tier === 'primary').map((o) => (
                   <button
                     key={o.id}
                     type="button"
@@ -415,6 +517,14 @@ export default function App() {
                     {o.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setShowMoreEmotions((v) => !v)}
+                  className="vani-btn vani-btn--secondary"
+                  style={{ minHeight: '34px', padding: '4px 10px', fontSize: '12px' }}
+                >
+                  {showMoreEmotions ? 'Fewer' : '+ Emotions (Diplomatic, Assertive…)'}
+                </button>
               </div>
 
               <div className="mt-3">
@@ -605,6 +715,42 @@ export default function App() {
                   <option value="en-GB">English (UK)</option>
                   <option value="es-419">Spanish (Latin America)</option>
                   <option value="pt-BR">Portuguese (Brazil)</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 py-4">
+                <div>
+                  <div className="font-semibold">Personal writing style</div>
+                  <div className="text-xs text-vani-inkMuted">Synced across Web, Extension, Desktop &amp; Mobile Keyboards</div>
+                </div>
+                <select
+                  aria-label="Personal writing style"
+                  value={prefs.tone_preference}
+                  onChange={(e) => savePreferences({ ...prefs, tone_preference: e.target.value as StylePreference })}
+                  className="rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-1.5 text-sm"
+                >
+                  {STYLE_PREFERENCES.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 py-4">
+                <div>
+                  <div className="font-semibold">Global shortcut</div>
+                  <div className="text-xs text-vani-inkMuted">Synced for browser extension &amp; desktop overlay</div>
+                </div>
+                <select
+                  aria-label="Global shortcut"
+                  value={prefs.preferred_shortcut}
+                  onChange={(e) => savePreferences({ ...prefs, preferred_shortcut: e.target.value })}
+                  className="rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-1.5 text-sm"
+                >
+                  <option value="Alt+Shift+Space">Alt + Shift + Space</option>
+                  <option value="Ctrl+Shift+Space">Ctrl + Shift + Space</option>
+                  <option value="Ctrl+Alt+V">Ctrl + Alt + V</option>
                 </select>
               </div>
 

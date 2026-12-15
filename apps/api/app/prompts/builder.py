@@ -44,6 +44,18 @@ OUTCOME_RULES: dict[str, str] = {
     "shorter": "Trim filler words so the message is crisp and brief without losing key facts.",
     "more_polite": "Elevate courtesy, respect, and modal politeness while remaining natural.",
     "simpler": "Use plain, everyday words and short clear sentences easy for anyone to read.",
+    "more_confident": "Sound assured, capable, and decisive while remaining respectful.",
+    "more_assertive": "State needs and boundaries directly without apologetic hedging or aggression.",
+    "more_diplomatic": "Bridge disagreements tactfully, preserving relationship harmony and mutual respect.",
+    "more_empathetic": "Acknowledge the other person's feelings or constraints warmly before stating next steps.",
+}
+
+STYLE_RULES: dict[str, str] = {
+    "balanced": "Natural human rhythm matched to context.",
+    "concise": "Minimal word count; zero filler; direct structure.",
+    "conversational": "Warm, spoken-rhythm contractions and natural flow.",
+    "professional": "Clean, crisp business/academic register.",
+    "simple": "Plain, everyday vocabulary avoiding jargon.",
 }
 
 CLICHE_PATTERNS = [
@@ -64,6 +76,13 @@ def strip_ai_cliches(text: str) -> str:
 def build_prompts(req: TransformRequest) -> tuple[str, str]:
     ctx_guide = CONTEXT_PRAGMATICS.get(req.context, CONTEXT_PRAGMATICS["colleague"])
     outcome_guide = OUTCOME_RULES.get(req.outcome or "more_polite", OUTCOME_RULES["more_polite"])
+    style_guide = STYLE_RULES.get(req.style_preference, STYLE_RULES["balanced"])
+    voice_note = (
+        "Input is a raw spoken transcript—remove hesitations ('um', 'uh', repeated false starts), "
+        "add natural punctuation, and shape into clear written prose without changing meaning.\n"
+        if req.action == "voice_polish"
+        else ""
+    )
 
     system_prompt = (
         "You are Vani, a multilingual AI communication companion. "
@@ -74,8 +93,10 @@ def build_prompts(req: TransformRequest) -> tuple[str, str]:
         "- Translate by MEANING and INTENT, never word-for-word.\n"
         "- Preserve the speaker's emotion and politeness polarity (respectful stays respectful; firm stays firm without turning rude).\n"
         f"- User thinking language: {req.thinking_language}; regional variety: {req.regional_variety}.\n"
+        f"- Personal writing style preference: {style_guide}\n"
         f"- Preserve mixed-language style when appropriate: {req.preserve_mixed_language}.\n\n"
         f"COMMUNICATION CONTEXT:\n{ctx_guide}\n\n"
+        f"{voice_note}"
         "Respond strictly as JSON matching the schema: "
         '{"detected_language": str, "target_language": str, "primary": {"label": str, "variant_key": str, "text": str, "reassurance_note": str}, '
         '"alternatives": [{"label": str, "variant_key": str, "text": str}], "explanation": str | null}.'
@@ -83,7 +104,7 @@ def build_prompts(req: TransformRequest) -> tuple[str, str]:
 
     lines = [
         f"Action: {req.action}",
-        f"Outcome goal: {outcome_guide}" if req.action in ("say_it_better", "change_tone") else "",
+        f"Outcome goal: {outcome_guide}" if req.action in ("say_it_better", "change_tone", "voice_polish") else "",
         f"Target output language: {req.target_language}",
         f"Requested variants: {req.variant_count} (for intent_mode include: natural, professional, short, friendly, confident)",
         f"Custom instruction: {req.custom_instruction}" if req.custom_instruction else "",

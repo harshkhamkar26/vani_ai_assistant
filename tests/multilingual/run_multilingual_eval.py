@@ -12,14 +12,25 @@ from app.main import create_app
 
 def main() -> int:
     cases = json.loads((Path(__file__).parent / "cases.json").read_text(encoding="utf-8"))
-    cfg = Settings(ai_provider="mock", database_url="sqlite:///:memory:", rate_limit_per_minute=200)
+    cfg = Settings(
+        ai_provider="mock",
+        database_url="sqlite:///:memory:",
+        rate_limit_per_minute=200,
+        daily_free_limit=200,
+    )
     client = TestClient(create_app(settings_override=cfg))
+    reg = client.post(
+        "/v1/auth/register",
+        json={"email": "eval@example.com", "password": "EvalPassword123!", "display_name": "Eval Suite"},
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
 
     results = []
     passed = 0
     for c in cases:
         resp = client.post(
             "/v1/transform",
+            headers=headers,
             json={
                 "text": c["input"],
                 "action": c["action"],
@@ -46,6 +57,7 @@ def main() -> int:
                 "input": c["input"],
                 "output": out_text,
                 "detected_language": body.get("detected_language"),
+                "latency_ms": body.get("latency_ms", 0),
                 "provider": body.get("provider"),
                 "pass": case_pass,
                 "notes": (
@@ -56,11 +68,16 @@ def main() -> int:
             }
         )
 
+    latencies = [int(r["latency_ms"]) for r in results]
+    avg_ms = round(sum(latencies) / max(1, len(latencies)), 1)
+    max_ms = max(latencies, default=0)
+
     report_lines = [
         "# Multilingual Test Set Results (`/tests/multilingual`)",
         "",
         f"- **Runner Provider:** `mock` (`vani-mock-v1`) — deterministic local verification (no live LLM API key configured in `.env`).",
         f"- **Score:** **{passed} / {len(cases)}** structural & invariant checks passed.",
+        f"- **Observed Latency (Mock Engine):** avg `{avg_ms}ms`, max `{max_ms}ms`.",
         "",
         "| ID | Category | Input (truncated) | Output (truncated) | Detected | Result | Notes |",
         "| :--- | :--- | :--- | :--- | :--- | :---: | :--- |",

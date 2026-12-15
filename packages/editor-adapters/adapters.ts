@@ -107,8 +107,18 @@ function replaceContentEditable(el: HTMLElement, nextText: string): ReplaceResul
   }
   const inserted = typeof document.execCommand === 'function' && document.execCommand('insertText', false, nextText);
   if (!inserted) {
-    el.textContent = nextText;
-    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: nextText }));
+    let pasted = false;
+    if (typeof ClipboardEvent === 'function' && typeof DataTransfer === 'function') {
+      const dt = new DataTransfer();
+      dt.setData('text/plain', nextText);
+      pasted = el.dispatchEvent(
+        new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt })
+      );
+    }
+    if (!pasted) {
+      el.textContent = nextText;
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: nextText }));
+    }
   }
   return { ok: true, mode: 'replaced' };
 }
@@ -135,6 +145,8 @@ const INCOMING_SELECTORS_BY_HOST: ReadonlyArray<{ hostMatch: string; selectors: 
   { hostMatch: 'outlook.', selectors: ['[aria-label="Message body"]', '.ReadingPaneContent'] },
   { hostMatch: 'linkedin.com', selectors: ['.msg-s-event-listitem__body', '.feed-shared-update-v2__description'] },
   { hostMatch: 'slack.com', selectors: ['[data-qa="message_text"]', '.c-message_kit__text'] },
+  { hostMatch: 'discord.com', selectors: ['[class*="messageContent"]', '[id^="message-content-"]'] },
+  { hostMatch: 'instagram.com', selectors: ['[role="row"] [dir="auto"]', 'div[role="presentation"] span'] },
   { hostMatch: 'x.com', selectors: ['[data-testid="tweetText"]', '[data-testid="messageEntry"]'] },
   { hostMatch: 'twitter.com', selectors: ['[data-testid="tweetText"]', '[data-testid="messageEntry"]'] },
 ];

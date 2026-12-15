@@ -118,5 +118,65 @@
     "preserve_mixed_language": false,
     "must_contain_any": ["असाइनमेंट", "सर", "कल"],
     "must_not_contain": ["Professor Smith"]
+  },
+  {
+    "id": "ml-11-scenario1-broken-project",
+    "category": "Scenario 1: Broken English intent -> Professor",
+    "input": "tell sir i cant submit project today need more time",
+    "action": "say_it_better",
+    "outcome": "more_polite",
+    "context": "professor",
+    "target_language": "en-IN",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["sir", "additional time", "project"],
+    "must_not_contain": ["hope this email finds you well", "delve"]
+  },
+  {
+    "id": "ml-12-scenario2-android-hinglish",
+    "category": "Scenario 2 / Mobile IME: Hinglish -> Professional",
+    "input": "kal nahi aa paunga sir thoda kaam hai",
+    "action": "say_it_better",
+    "outcome": "more_polite",
+    "context": "employer",
+    "target_language": "en-IN",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["sir", "tomorrow", "commitments"],
+    "must_not_contain": ["paunga"]
+  },
+  {
+    "id": "ml-13-scenario3-diplomatic",
+    "category": "Scenario 3: Diplomatic emotion control",
+    "input": "This Friday deadline is completely impossible and unfair.",
+    "action": "say_it_better",
+    "outcome": "more_diplomatic",
+    "context": "colleague",
+    "target_language": "en-US",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["timeline", "revisit", "friday"],
+    "must_not_contain": ["unfair", "impossible"]
+  },
+  {
+    "id": "ml-14-voice-polish",
+    "category": "Voice-to-Text spoken transcript cleanup",
+    "input": "um sir uh kal assignment submit nahi kar paunga like fever tha",
+    "action": "voice_polish",
+    "outcome": "more_polite",
+    "context": "professor",
+    "target_language": "en-IN",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["professor", "assignment", "fever"],
+    "must_not_contain": ["um ", " uh "]
+  },
+  {
+    "id": "ml-15-gujarati-script",
+    "category": "Gujarati native script detection",
+    "input": "કાલે મીટિંગમાં નહીં આવી શકું",
+    "action": "say_it_better",
+    "outcome": "more_polite",
+    "context": "colleague",
+    "target_language": "en-IN",
+    "preserve_mixed_language": false,
+    "must_contain_any": ["hello", "કાલે"],
+    "must_not_contain": ["delve"]
   }
 ]

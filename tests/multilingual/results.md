@@ -1,7 +1,8 @@
 # Multilingual Test Set Results (`/tests/multilingual`)
 
 - **Runner Provider:** `mock` (`vani-mock-v1`) — deterministic local verification (no live LLM API key configured in `.env`).
-- **Score:** **10 / 10** structural & invariant checks passed.
+- **Score:** **15 / 15** structural & invariant checks passed.
+- **Observed Latency (Mock Engine):** avg `1.0ms`, max `1ms`.
 
 | ID | Category | Input (truncated) | Output (truncated) | Detected | Result | Notes |
 | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -14,4 +15,9 @@
 | `ml-07-long-text` | Very long text | Hi team, I wanted to share a detailed update on the Q4 … | Hi team. | `en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
 | `ml-08-emoji-slang-genz` | Emoji and Gen Z slang | bhai client keeps asking free changes 😩 idk how to say … | To clarify clearly: bhai client keeps asking free changes 😩 idk h… | `hi-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
 | `ml-09-sensitive-emotional` | Sensitive / emotional message (polarity preservation) | My grandmother was admitted to the hospital last night … | Hello, My grandmother was admitted to the hospital last night and… | `en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
-| `ml-10-english-to-hindi` | Any-to-any (English -> Hindi Devanagari) | Sir, I have some pending work so I cannot submit the as… | आदरणीय सर, वायरल बुखार और कुछ बाकी काम के कारण मैं कल असाइनमेंट ज… | `en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
+| `ml-10-english-to-hindi` | Any-to-any (English -> Hindi Devanagari) | Sir, I have some pending work so I cannot submit the as… | आदरणीय सर, वायरल बुखार और कुछ बाकी काम के कारण मैं कल असाइनमेंट ज… | `hi-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
+| `ml-11-scenario1-broken-project` | Scenario 1: Broken English intent -> Professor | tell sir i cant submit project today need more time | Sir, I wanted to request a little additional time to complete and… | `hi-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
+| `ml-12-scenario2-android-hinglish` | Scenario 2 / Mobile IME: Hinglish -> Professional | kal nahi aa paunga sir thoda kaam hai | Sir, I won't be able to attend tomorrow due to some prior commitm… | `hi-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
+| `ml-13-scenario3-diplomatic` | Scenario 3: Diplomatic emotion control | This Friday deadline is completely impossible and unfai… | Hi team, I want to flag our current timeline—to deliver this reli… | `en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
+| `ml-14-voice-polish` | Voice-to-Text spoken transcript cleanup | um sir uh kal assignment submit nahi kar paunga like fe… | Dear Professor, I won't be able to submit the assignment tomorrow… | `hi-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
+| `ml-15-gujarati-script` | Gujarati native script detection | કાલે મીટિંગમાં નહીં આવી શકું | Hello, કાલે મીટિંગમાં નહીં આવી શકું | `gu` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |

@@ -9,6 +9,7 @@ export type WritingAction =
   | 'expand'
   | 'explain'
   | 'generate_reply'
+  | 'voice_polish'
   | 'custom';
 
 export type SayItBetterOutcome =
@@ -17,7 +18,29 @@ export type SayItBetterOutcome =
   | 'warmer'
   | 'shorter'
   | 'more_polite'
-  | 'simpler';
+  | 'simpler'
+  | 'more_confident'
+  | 'more_assertive'
+  | 'more_diplomatic'
+  | 'more_empathetic';
+
+export type StylePreference =
+  | 'balanced'
+  | 'concise'
+  | 'conversational'
+  | 'professional'
+  | 'simple';
+
+export const STYLE_PREFERENCES: ReadonlyArray<{
+  id: StylePreference;
+  label: string;
+}> = [
+  { id: 'balanced', label: 'Balanced' },
+  { id: 'concise', label: 'Concise' },
+  { id: 'conversational', label: 'Conversational' },
+  { id: 'professional', label: 'Professional' },
+  { id: 'simple', label: 'Simple' },
+];
 
 export type IntentVariantKey =
   | 'natural'
@@ -57,13 +80,18 @@ export const COMMUNICATION_CONTEXTS: ReadonlyArray<{
 export const SAY_IT_BETTER_OUTCOMES: ReadonlyArray<{
   id: SayItBetterOutcome;
   label: string;
+  tier: 'primary' | 'emotion';
 }> = [
-  { id: 'more_polite', label: 'More Polite' },
-  { id: 'softer', label: 'Softer' },
-  { id: 'warmer', label: 'Warmer' },
-  { id: 'shorter', label: 'Shorter' },
-  { id: 'firmer', label: 'Firmer' },
-  { id: 'simpler', label: 'Simpler' },
+  { id: 'more_polite', label: 'More Polite', tier: 'primary' },
+  { id: 'softer', label: 'Softer', tier: 'primary' },
+  { id: 'warmer', label: 'Warmer', tier: 'primary' },
+  { id: 'shorter', label: 'Shorter', tier: 'primary' },
+  { id: 'firmer', label: 'Firmer', tier: 'primary' },
+  { id: 'simpler', label: 'Simpler', tier: 'primary' },
+  { id: 'more_confident', label: 'Confident', tier: 'emotion' },
+  { id: 'more_assertive', label: 'Assertive', tier: 'emotion' },
+  { id: 'more_diplomatic', label: 'Diplomatic', tier: 'emotion' },
+  { id: 'more_empathetic', label: 'Empathetic', tier: 'emotion' },
 ];
 
 export const SUPPORTED_LANGUAGES: ReadonlyArray<{
@@ -104,8 +132,18 @@ export interface TransformRequest {
   preserve_mixed_language?: boolean;
   custom_instruction?: string | null;
   incoming_message?: string | null;
+  style_preference?: StylePreference;
   variant_count?: number;
-  client_platform?: 'chrome_extension' | 'web_dashboard' | 'desktop' | 'mobile';
+  client_platform?:
+    | 'chrome_extension'
+    | 'edge_extension'
+    | 'web_dashboard'
+    | 'windows_desktop'
+    | 'macos_desktop'
+    | 'android_ime'
+    | 'ios_keyboard'
+    | 'desktop'
+    | 'mobile';
 }
 
 export interface TransformOption {
@@ -140,6 +178,8 @@ export interface UserPreferences {
   regional_variety: string;
   preserve_mixed_language: boolean;
   theme: 'light' | 'dark' | 'system';
+  tone_preference: StylePreference;
+  preferred_shortcut: string;
   style_opt_in: boolean;
   style_notes: string;
   context_rules: ContextLanguageRule[];

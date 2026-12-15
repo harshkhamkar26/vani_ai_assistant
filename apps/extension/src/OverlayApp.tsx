@@ -7,9 +7,11 @@ import {
   type TransformResponse,
   type WritingAction,
 } from '../../../packages/shared-types/index';
+import type { SmartActionHint } from '../../../packages/editor-adapters/index';
 
 export interface OverlayState {
   open: boolean;
+  triggerOnly: boolean;
   loading: boolean;
   errorMsg: string | null;
   originalText: string;
@@ -17,6 +19,8 @@ export interface OverlayState {
   action: WritingAction;
   outcome: SayItBetterOutcome;
   context: CommunicationContext;
+  customInstruction: string;
+  hint: SmartActionHint | null;
   response: TransformResponse | null;
   selectedOptionIdx: number;
   canUndo: boolean;
@@ -25,9 +29,11 @@ export interface OverlayState {
 }
 
 export interface OverlayHandlers {
+  onOpenFromLauncher: () => void;
   onSelectAction: (action: WritingAction) => void;
   onSelectOutcome: (outcome: SayItBetterOutcome) => void;
   onSelectContext: (context: CommunicationContext) => void;
+  onChangeCustomInstruction: (val: string) => void;
   onSelectVariant: (idx: number) => void;
   onReplace: () => void;
   onCopy: () => void;
@@ -44,12 +50,35 @@ interface OverlayAppProps {
 
 export function OverlayApp({ state, handlers }: OverlayAppProps) {
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [showMore, setShowMore] = useState(false);
 
   useEffect(() => {
     setReducedMotion(Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
   }, []);
 
-  if (!state.open) return null;
+  if (!state.open && !state.triggerOnly) return null;
+
+  if (state.triggerOnly && !state.open) {
+    return (
+      <div className="vani-root vani-overlay" style={{ gap: '6px' }}>
+        <button
+          id="vani-float-launcher"
+          type="button"
+          className="vani-btn vani-btn--primary"
+          aria-label="Open Vani writing companion"
+          onClick={handlers.onOpenFromLauncher}
+          style={{
+            borderRadius: '9999px',
+            boxShadow: 'var(--vani-shadow-card)',
+            minHeight: '38px',
+            padding: '6px 14px',
+          }}
+        >
+          Vani · Say It Better
+        </button>
+      </div>
+    );
+  }
 
   const options = state.response ? [state.response.primary, ...state.response.alternatives] : [];
   const chosen = options[state.selectedOptionIdx] ?? state.response?.primary;
@@ -100,6 +129,16 @@ export function OverlayApp({ state, handlers }: OverlayAppProps) {
         </select>
 
         <button
+          id="vani-more-btn"
+          type="button"
+          className="vani-btn vani-btn--secondary"
+          aria-expanded={showMore}
+          onClick={() => setShowMore((v) => !v)}
+        >
+          {showMore ? 'Less' : 'More'}
+        </button>
+
+        <button
           id="vani-close"
           type="button"
           className="vani-btn vani-btn--secondary"
@@ -110,7 +149,61 @@ export function OverlayApp({ state, handlers }: OverlayAppProps) {
         </button>
       </div>
 
-      {(state.loading || state.errorMsg || state.response) && (
+      {showMore && (
+        <div
+          className="vani-card"
+          style={{ padding: '10px 14px', display: 'grid', gap: '8px' }}
+          aria-label="More actions and custom instruction"
+        >
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {(
+              [
+                ['shorten', 'Shorten'],
+                ['expand', 'Expand'],
+                ['simplify', 'Simplify'],
+                ['explain', 'Explain'],
+                ['voice_polish', 'Clean Spoken Note'],
+              ] as const
+            ).map(([act, label]) => (
+              <button
+                key={act}
+                type="button"
+                className={`vani-chip ${state.action === act ? 'is-active' : ''}`}
+                onClick={() => handlers.onSelectAction(act)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <input
+              type="text"
+              value={state.customInstruction}
+              onChange={(e) => handlers.onChangeCustomInstruction(e.target.value)}
+              placeholder="Optional custom note (e.g. ask for Friday)"
+              aria-label="Optional custom instruction"
+              style={{
+                flex: 1,
+                border: '1px solid var(--vani-border-strong)',
+                background: 'var(--vani-bg-canvas)',
+                color: 'var(--vani-ink-primary)',
+                borderRadius: '8px',
+                padding: '6px 10px',
+                fontSize: '13px',
+              }}
+            />
+            <button
+              type="button"
+              className="vani-btn vani-btn--primary"
+              onClick={() => handlers.onSelectAction('custom')}
+            >
+              Run
+            </button>
+          </div>
+        </div>
+      )}
+
+      {(state.loading || state.errorMsg || state.response || state.hint) && (
         <article className="vani-card" aria-live="polite" aria-busy={state.loading}>
           <div className="vani-card-header">
             <span className="vani-card-kicker">
@@ -118,7 +211,7 @@ export function OverlayApp({ state, handlers }: OverlayAppProps) {
                 ? 'Refining your words…'
                 : state.response
                   ? `Understood: ${state.response.detected_language} → ${state.response.target_language}`
-                  : 'Vani Helper'}
+                  : state.hint?.label || 'Vani Helper'}
             </span>
             <span style={{ fontSize: '12px', color: 'var(--vani-ink-muted)' }}>
               Never sends automatically
@@ -127,7 +220,7 @@ export function OverlayApp({ state, handlers }: OverlayAppProps) {
 
           {state.action === 'say_it_better' && (
             <div className="vani-card-strip">
-              {SAY_IT_BETTER_OUTCOMES.map((o) => (
+              {SAY_IT_BETTER_OUTCOMES.filter((o) => showMore || o.tier === 'primary').map((o) => (
                 <button
                   key={o.id}
                   type="button"
@@ -182,7 +275,7 @@ export function OverlayApp({ state, handlers }: OverlayAppProps) {
                 <div className="vani-skeleton" style={{ width: '92%' }} />
                 <div className="vani-skeleton" style={{ width: '74%' }} />
               </>
-            ) : (
+            ) : state.response ? (
               <>
                 <div>
                   <div className="vani-label-caps">What you wrote</div>
@@ -196,6 +289,11 @@ export function OverlayApp({ state, handlers }: OverlayAppProps) {
                   <div className="vani-reassurance">✓ {chosen.reassurance_note}</div>
                 )}
               </>
+            ) : (
+              <div>
+                <div className="vani-label-caps">Selected Text</div>
+                <div className="vani-original-text">{state.originalText}</div>
+              </div>
             )}
           </div>
 

@@ -3,7 +3,11 @@ export {
   isDefaultSensitiveHost,
   isSensitiveField,
 } from './privacy';
-export { inferContextFromHost } from './contextInference';
+export {
+  inferContextFromHost,
+  suggestActionForText,
+  type SmartActionHint,
+} from './contextInference';
 export {
   ADAPTER_REGISTRY,
   GoogleDocsFallbackAdapter,

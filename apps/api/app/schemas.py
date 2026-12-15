@@ -12,6 +12,7 @@ WritingAction = Literal[
     "expand",
     "explain",
     "generate_reply",
+    "voice_polish",
     "custom",
 ]
 
@@ -22,6 +23,18 @@ SayItBetterOutcome = Literal[
     "shorter",
     "more_polite",
     "simpler",
+    "more_confident",
+    "more_assertive",
+    "more_diplomatic",
+    "more_empathetic",
+]
+
+StylePreference = Literal[
+    "balanced",
+    "concise",
+    "conversational",
+    "professional",
+    "simple",
 ]
 
 CommunicationContext = Literal[
@@ -49,6 +62,7 @@ class TransformRequest(BaseModel):
     preserve_mixed_language: bool = False
     custom_instruction: Optional[str] = Field(default=None, max_length=500)
     incoming_message: Optional[str] = Field(default=None, max_length=4000)
+    style_preference: StylePreference = "balanced"
     variant_count: int = Field(default=5, ge=1, le=5)
     client_platform: str = "chrome_extension"
 
@@ -85,6 +99,8 @@ class UserPreferences(BaseModel):
     regional_variety: str = "en-IN"
     preserve_mixed_language: bool = True
     theme: Literal["light", "dark", "system"] = "light"
+    tone_preference: StylePreference = "balanced"
+    preferred_shortcut: str = "Alt+Shift+Space"
     style_opt_in: bool = False
     style_notes: str = ""
     context_rules: list[ContextLanguageRule] = Field(

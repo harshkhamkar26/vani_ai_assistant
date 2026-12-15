@@ -9,6 +9,7 @@ import {
   isSensitiveField,
   readIncomingContextFromHost,
   resolveEditorAdapter,
+  suggestActionForText,
   type EditorAdapter,
 } from '../../../packages/editor-adapters/index';
 import type {
@@ -30,6 +31,7 @@ let siteBlocked = false;
 
 let state: OverlayState = {
   open: false,
+  triggerOnly: false,
   loading: false,
   errorMsg: null,
   originalText: '',
@@ -37,6 +39,8 @@ let state: OverlayState = {
   action: 'say_it_better',
   outcome: 'more_polite',
   context: 'colleague',
+  customInstruction: '',
+  hint: null,
   response: null,
   selectedOptionIdx: 0,
   canUndo: false,
@@ -79,6 +83,9 @@ function render() {
     <OverlayApp
       state={state}
       handlers={{
+        onOpenFromLauncher: () => {
+          void requestTransform(state.hint?.action || state.action, state.hint?.outcome || state.outcome, state.context);
+        },
         onSelectAction: (action: WritingAction) => {
           setState({ action });
           void requestTransform(action, state.outcome, state.context);
@@ -90,6 +97,9 @@ function render() {
         onSelectContext: (context: CommunicationContext) => {
           setState({ context });
           void requestTransform(state.action, state.outcome, context);
+        },
+        onChangeCustomInstruction: (customInstruction: string) => {
+          setState({ customInstruction });
         },
         onSelectVariant: (selectedOptionIdx: number) => {
           setState({ selectedOptionIdx });
@@ -134,7 +144,7 @@ function render() {
           }
         },
         onRetry: () => void requestTransform(state.action, state.outcome, state.context),
-        onClose: () => setState({ open: false }),
+        onClose: () => setState({ open: false, triggerOnly: false }),
       }}
     />
   );
@@ -155,9 +165,11 @@ async function requestTransform(
   if (!text) {
     setState({
       open: true,
+      triggerOnly: false,
       loading: false,
       originalText: '',
       incomingText: incoming,
+      hint: suggestActionForText('', Boolean(incoming)),
       errorMsg: 'Type or select a few words first, then click an action.',
     });
     return;
@@ -165,10 +177,12 @@ async function requestTransform(
 
   setState({
     open: true,
+    triggerOnly: false,
     loading: true,
     errorMsg: null,
     originalText: rawText || incoming || '',
     incomingText: incoming,
+    hint: suggestActionForText(text, Boolean(incoming)),
     toast: null,
   });
 
@@ -181,6 +195,7 @@ async function requestTransform(
         outcome,
         context,
         target_language: 'auto',
+        custom_instruction: state.customInstruction.trim() || null,
         incoming_message: incoming,
         variant_count: 5,
         client_platform: 'chrome_extension',
@@ -225,6 +240,27 @@ function summonOnElement(el: HTMLElement | null, action: WritingAction = 'say_it
   void requestTransform(action, state.outcome, ctx);
 }
 
+// Show compact floating trigger button while focused in a supported non-sensitive field
+document.addEventListener('focusin', (e) => {
+  if (siteBlocked) return;
+  const el = e.target as HTMLElement | null;
+  if (!el || isSensitiveField(el)) return;
+  const adapter = resolveEditorAdapter(el, location.hostname);
+  if (!adapter) return;
+  activeElement = el;
+  activeAdapter = adapter;
+  const text = adapter.readText(el);
+  const incoming =
+    adapter.readIncomingContext?.(el) ?? readIncomingContextFromHost(location.hostname, el);
+  if (!state.open) {
+    setState({
+      triggerOnly: true,
+      context: inferContextFromHost(location.hostname, text),
+      hint: suggestActionForText(text, Boolean(incoming)),
+    });
+  }
+});
+
 document.addEventListener('mouseup', () => {
   if (siteBlocked) return;
   const el = document.activeElement as HTMLElement | null;
@@ -239,17 +275,19 @@ document.addEventListener('mouseup', () => {
     adapter.readIncomingContext?.(el) ?? readIncomingContextFromHost(location.hostname, el);
   setState({
     open: true,
+    triggerOnly: false,
     loading: false,
     errorMsg: null,
     originalText: adapter.readText(el),
     incomingText: incoming,
+    hint: suggestActionForText(sel, Boolean(incoming)),
     context: inferContextFromHost(location.hostname, sel),
   });
 });
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    setState({ open: false });
+    setState({ open: false, triggerOnly: false });
   }
 });
 

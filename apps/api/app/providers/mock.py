@@ -3,21 +3,35 @@ from ..schemas import TransformRequest
 from .base import ProviderResult
 
 
+SCRIPT_RANGES: tuple[tuple[str, str], ...] = (
+    (r"[\u0A80-\u0AFF]", "gu"),
+    (r"[\u0B80-\u0BFF]", "ta"),
+    (r"[\u0C00-\u0C7F]", "te"),
+    (r"[\u0980-\u09FF]", "bn"),
+    (r"[\u0A00-\u0A7F]", "pa"),
+    (r"[\u0600-\u06FF]", "ar"),
+    (r"[\u3040-\u30FF\u4E00-\u9FFF]", "ja/zh"),
+)
+
+
 def detect_language_tag(text: str) -> str:
     if re.search(r"[\u0900-\u097F]", text):
         return "hi-Deva+en" if re.search(r"[a-zA-Z]", text) else "hi-Deva"
-    if re.search(r"[\u0B80-\u0BFF]", text):
-        return "ta"
-    if re.search(r"[\u0600-\u06FF]", text):
-        return "ar"
-    if re.search(r"[\u3040-\u30FF\u4E00-\u9FFF]", text):
-        return "ja/zh"
-    hinglish_markers = r"\b(kal|nahi|kar|paunga|thoda|hai|maine|kiya|tha|mera|karna|chahiye|bhai|yaar|mujhe|aap|kya)\b"
-    marathi_markers = r"\b(mala|ahe|udya|kasa|ahes|tumhi|shakanar|pahije|nahiye|aahe)\b"
+    for pattern, code in SCRIPT_RANGES:
+        if re.search(pattern, text):
+            return code
+    hinglish_markers = r"\b(kal|nahi|kar|paunga|thoda|hai|maine|kiya|tha|mera|karna|chahiye|bhai|yaar|mujhe|aap|kya|sir|kaam)\b"
+    marathi_markers = r"\b(mala|ahe|udya|kasa|ahes|tumhi|shakanar|pahije|nahiye|aahe|aahet)\b"
     if re.search(marathi_markers, text, re.I):
         return "mr-Latn+en"
     if re.search(hinglish_markers, text, re.I):
         return "hi-Latn+en"
+    if re.search(r"\b(bonjour|merci|demain|besoin)\b", text, re.I):
+        return "fr"
+    if re.search(r"\b(hola|gracias|mañana|necesito)\b", text, re.I):
+        return "es"
+    if re.search(r"\b(danke|morgen|bitte|projekt)\b", text, re.I):
+        return "de"
     return "en"
 
 
@@ -102,6 +116,30 @@ class MockAdapter:
                 },
             )
 
+        if req.action == "voice_polish":
+            cleaned = re.sub(r"\b(um+|uh+|like|basically|you know)\b", "", req.text, flags=re.I)
+            cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+            temp_req = req.model_copy(update={"text": cleaned or req.text, "action": "say_it_better"})
+            polished = self._polish_by_context(temp_req, detect_language_tag(cleaned or req.text))
+            return ProviderResult(
+                provider=self.name,
+                model=self.model,
+                payload={
+                    "detected_language": detected,
+                    "target_language": target,
+                    "primary": {
+                        "label": "Voice to Text",
+                        "variant_key": "voice_polish",
+                        "text": polished,
+                        "reassurance_note": "Cleaned spoken fillers while keeping your natural meaning.",
+                    },
+                    "alternatives": [
+                        {"label": "Shorter", "variant_key": "shorter", "text": self._shorten_variant(polished)}
+                    ],
+                    "explanation": None,
+                },
+            )
+
         # Preserve mixed-language Hinglish in casual Friend/Family contexts when requested
         if req.preserve_mixed_language and req.context in ("friend", "family") and "hi-Latn" in detected:
             polished_mix = (
@@ -176,15 +214,25 @@ class MockAdapter:
 
     def _polish_by_context(self, req: TransformRequest, detected: str) -> str:
         t = req.text.lower()
+        if "project" in t and ("more time" in t or "cant submit" in t or "can't submit" in t):
+            if req.outcome == "more_confident":
+                return "Sir, I am wrapping up the final testing phase of the project and will submit a complete, polished deliverable with a short extension."
+            if req.outcome == "more_diplomatic":
+                return "Sir, to make sure the project meets the expected quality, I would be grateful if we could extend the submission slightly."
+            return "Sir, I wanted to request a little additional time to complete and submit the project."
         if "assignment" in t and ("kal" in t or "fever" in t or "pending" in t):
             if req.context == "professor":
                 if req.outcome == "shorter":
                     return "Dear Professor, I had a viral fever and still have some pending work. May I submit tomorrow's assignment a day late?"
-                if req.outcome == "firmer":
+                if req.outcome in ("firmer", "more_assertive"):
                     return "Dear Professor, due to a viral fever I am unable to submit tomorrow's assignment and will turn it in on Thursday."
                 return "Dear Professor, I won't be able to submit the assignment tomorrow because I had a viral fever and still have some pending work. Could I please have a short extension?"
             if req.context == "friend":
                 return "hey won't be able to submit the assignment tomorrow, still got some work pending and had a fever"
+        if "kal nahi aa paunga" in t:
+            return "Sir, I won't be able to attend tomorrow due to some prior commitments."
+        if "deadline" in t and ("impossible" in t or "unfair" in t or "unrealistic" in t or req.outcome == "more_diplomatic"):
+            return "Hi team, I want to flag our current timeline—to deliver this reliably without cutting corners, could we revisit Friday's deadline together?"
         if "more time" in t or "two more days" in t:
             mapping = {
                 "professor": "Dear Professor, I am working through the final details and would appreciate two extra days to submit quality work. Would Thursday be alright?",
@@ -193,25 +241,28 @@ class MockAdapter:
                 "client": "Hi [Client], we need two extra days to polish everything properly and can deliver the final version on Thursday.",
                 "recruiter": "Hello [Name], thank you for your patience—could I please have two extra days to submit the assessment?",
             }
-            return mapping.get(req.context, f"Hi, I need two more days to finish this properly and will share it by Thursday.")
+            return mapping.get(req.context, "Hi, I need two more days to finish this properly and will share it by Thursday.")
         if "resume" in t and ("internship" in t or "review" in t):
             return "Hello [Name], I recently applied for the internship role and would be very grateful if you could take a brief look at my resume when you have a moment."
         if "water tank" in t:
             return "Dear Neighbors, please note that water tank cleaning is scheduled for Sunday at 9:00 AM. Kindly cooperate during this time."
-        if "udya" in t or "shakanar" in t:
+        if "udya" in t or "shakanar" in t or detected == "mr-Latn+en":
             return "Hello, I won't be able to make it tomorrow due to an urgent family commitment. Thank you for understanding."
 
         base = req.text.strip()
-        if req.outcome == "softer":
-            return f"Hi, just wanted to share gently: {base[0].lower() + base[1:] if len(base) > 1 else base}"
-        if req.outcome == "firmer":
-            return f"To clarify clearly: {base}"
-        if req.outcome == "warmer":
-            return f"Hope you're doing well! {base}"
-        if req.outcome == "shorter":
-            return base.split(",")[0].strip() + "."
-        if req.outcome == "simpler":
-            return f"Please note: {base}"
+        outcome_wrappers: dict[str, str] = {
+            "softer": f"Hi, just wanted to share gently: {base[0].lower() + base[1:] if len(base) > 1 else base}",
+            "firmer": f"To clarify clearly: {base}",
+            "warmer": f"Hope you're doing well! {base}",
+            "shorter": base.split(",")[0].strip() + ".",
+            "simpler": f"Please note: {base}",
+            "more_confident": f"I'm confident we can move forward smoothly: {base}",
+            "more_assertive": f"To state our requirements clearly: {base}",
+            "more_diplomatic": f"With respect to everyone's priorities, let's align on this: {base}",
+            "more_empathetic": f"I appreciate your patience and perspective—{base}",
+        }
+        if req.outcome and req.outcome in outcome_wrappers:
+            return outcome_wrappers[req.outcome]
         if req.context == "professor":
             return f"Dear Professor, {base} Thank you for your time and guidance."
         if req.context == "friend":

@@ -113,6 +113,7 @@ async function handleTransform(payload: TransformRequest) {
         ? prefs?.default_output_language || 'auto'
         : payload.target_language,
     regional_variety: payload.regional_variety || prefs?.regional_variety || 'en-IN',
+    style_preference: payload.style_preference || prefs?.tone_preference || 'balanced',
     preserve_mixed_language:
       payload.preserve_mixed_language ?? prefs?.preserve_mixed_language ?? true,
   };
