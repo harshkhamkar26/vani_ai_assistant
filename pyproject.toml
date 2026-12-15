@@ -1,0 +1,5 @@
+[tool.pyrefly]
+project-includes = ["api", "apps/api", "tests"]
+project-excludes = ["**/node_modules", "**/__pycache__", "**/dist"]
+search-path = ["apps/api"]
+python-interpreter = "C:\\Python314\\python.exe"

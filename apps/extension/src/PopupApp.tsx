@@ -97,7 +97,7 @@ export function PopupApp() {
   const outLabel = prefs?.default_output_language ?? 'en-IN';
 
   return (
-    <main
+    <div
       className="vani-root"
       style={{
         width: '340px',
@@ -250,6 +250,6 @@ export function PopupApp() {
       >
         {statusNote || '✓ Password fields blocked · Zero passive keylogging'}
       </div>
-    </main>
+    </div>
   );
 }

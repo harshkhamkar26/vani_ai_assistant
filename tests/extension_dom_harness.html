@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Extension DOM &amp; Shadow DOM Test Harness</title>
   <style>
     /* Hostile host-page styles to verify Shadow DOM isolation */
@@ -14,24 +14,34 @@
   <main>
     <div data-vani-incoming="true">Incoming WhatsApp message: Can we push release to Friday?</div>
     <form id="plainForm" autocomplete="off">
-      <input id="plainInput" type="text" value="tell manager need one more day" aria-label="Plain text input" />
+      <input id="plainInput" type="text" value="tell manager need one more day" aria-label="Plain text input">
       <textarea id="plainTextarea" aria-label="Plain textarea">Sir kal assignment submit nahi kar paunga because thoda pending work hai.</textarea>
       <div id="plainEditable" contenteditable="true" role="textbox" aria-label="Rich editable box">hi mam apply kiya tha internship ke liye</div>
-      <input id="secretPass" type="password" value="SuperSecret123!" autocomplete="current-password" aria-label="Password field" />
+      <input id="secretPass" type="password" value="SuperSecret123!" autocomplete="current-password" aria-label="Password field">
     </form>
   </main>
 
   <script>
+    /** @type {any} */
+    const testGlobal = globalThis;
+
     // Local chrome.* test shim so apps/extension/dist/content.js executes in standalone Chromium
-    globalThis.chrome = {
+    testGlobal.chrome = {
       runtime: {
         lastError: null,
-        onMessage: { addListener: (fn) => { globalThis.__vaniTrigger = fn; } },
+        onMessage: {
+          /** @param {(msg: any) => void} fn */
+          addListener: (fn) => { testGlobal.__vaniTrigger = fn; }
+        },
+        /**
+         * @param {any} msg
+         * @param {(resp: any) => void} cb
+         */
         sendMessage: (msg, cb) => {
           if (msg.type === 'CHECK_SITE_ALLOWED') {
             cb({ allowed: true, isSensitive: false });
           } else if (msg.type === 'RUN_TRANSFORM') {
-            globalThis.__lastTransformPayload = msg.payload;
+            testGlobal.__lastTransformPayload = msg.payload;
             cb({
               ok: true,
               data: {
@@ -57,14 +67,18 @@
   </script>
   <script type="module" src="../apps/extension/dist/content.js"></script>
   <script type="module">
+    /** @param {number} ms */
     const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    /** @type {any} */
+    const testHost = globalThis;
 
     window.addEventListener('load', async () => {
+      /** @type {Record<string, boolean>} */
       const results = {};
       // 1. Test password field is blocked
       const pw = document.getElementById('secretPass');
       pw?.focus();
-      globalThis.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      testHost.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
       await waitMs(40);
       results.passwordBlocked = !document.querySelector('vani-companion-host');
 
@@ -72,7 +86,7 @@
       const ta = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('plainTextarea'));
       const originalVal = ta?.value ?? '';
       ta?.focus();
-      globalThis.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      testHost.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
       await waitMs(120);
 
       const host = document.querySelector('vani-companion-host');
@@ -94,7 +108,7 @@
       // 3. Test plain <input type="text">
       const inp = /** @type {HTMLInputElement | null} */ (document.getElementById('plainInput'));
       inp?.focus();
-      globalThis.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      testHost.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
       await waitMs(120);
       sr?.getElementById('vani-replace')?.click();
       await waitMs(50);
@@ -106,7 +120,7 @@
       // 4. Test <div contenteditable="true">
       const ce = document.getElementById('plainEditable');
       ce?.focus();
-      globalThis.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      testHost.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
       await waitMs(120);
       sr?.getElementById('vani-replace')?.click();
       await waitMs(50);
@@ -117,7 +131,7 @@
 
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await waitMs(80);
-      results.incomingCaptured = Boolean(globalThis.__lastTransformPayload?.incoming_message?.includes('Friday'));
+      results.incomingCaptured = Boolean(testHost.__lastTransformPayload?.incoming_message?.includes('Friday'));
       results.escapeDismissed = sr?.getElementById('vani-container')?.innerHTML === '';
 
       const out = document.createElement('pre');
