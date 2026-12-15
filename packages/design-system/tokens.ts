@@ -134,4 +134,4 @@ export const tailwindThemeExtend = {
     vaniLg: 'var(--vani-radius-lg)',
     vaniXl: 'var(--vani-radius-xl)',
   },
-} as const;
+};

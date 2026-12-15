@@ -11,25 +11,27 @@
   </style>
 </head>
 <body>
-  <div data-vani-incoming="true">Incoming WhatsApp message: Can we push release to Friday?</div>
-  <form id="plainForm">
-    <input id="plainInput" type="text" value="tell manager need one more day" aria-label="Plain text input" />
-    <textarea id="plainTextarea" aria-label="Plain textarea">Sir kal assignment submit nahi kar paunga because thoda pending work hai.</textarea>
-    <div id="plainEditable" contenteditable="true" role="textbox" aria-label="Rich editable box">hi mam apply kiya tha internship ke liye</div>
-    <input id="secretPass" type="password" value="SuperSecret123!" aria-label="Password field" />
-  </form>
+  <main>
+    <div data-vani-incoming="true">Incoming WhatsApp message: Can we push release to Friday?</div>
+    <form id="plainForm" autocomplete="off">
+      <input id="plainInput" type="text" value="tell manager need one more day" aria-label="Plain text input" />
+      <textarea id="plainTextarea" aria-label="Plain textarea">Sir kal assignment submit nahi kar paunga because thoda pending work hai.</textarea>
+      <div id="plainEditable" contenteditable="true" role="textbox" aria-label="Rich editable box">hi mam apply kiya tha internship ke liye</div>
+      <input id="secretPass" type="password" value="SuperSecret123!" autocomplete="current-password" aria-label="Password field" />
+    </form>
+  </main>
 
   <script>
     // Local chrome.* test shim so apps/extension/dist/content.js executes in standalone Chromium
-    window.chrome = {
+    globalThis.chrome = {
       runtime: {
         lastError: null,
-        onMessage: { addListener: (fn) => { window.__vaniTrigger = fn; } },
+        onMessage: { addListener: (fn) => { globalThis.__vaniTrigger = fn; } },
         sendMessage: (msg, cb) => {
           if (msg.type === 'CHECK_SITE_ALLOWED') {
             cb({ allowed: true, isSensitive: false });
           } else if (msg.type === 'RUN_TRANSFORM') {
-            window.__lastTransformPayload = msg.payload;
+            globalThis.__lastTransformPayload = msg.payload;
             cb({
               ok: true,
               data: {
@@ -61,21 +63,21 @@
       const results = {};
       // 1. Test password field is blocked
       const pw = document.getElementById('secretPass');
-      pw.focus();
-      window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      pw?.focus();
+      globalThis.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
       await waitMs(40);
       results.passwordBlocked = !document.querySelector('vani-companion-host');
 
       // 2. Test textarea summoning, Shadow DOM style isolation, Replace, and Undo
-      const ta = document.getElementById('plainTextarea');
-      const originalVal = ta.value;
-      ta.focus();
-      window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      const ta = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('plainTextarea'));
+      const originalVal = ta?.value ?? '';
+      ta?.focus();
+      globalThis.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
       await waitMs(120);
 
       const host = document.querySelector('vani-companion-host');
-      const sr = host && host.shadowRoot;
-      const replaceBtn = sr && sr.getElementById('vani-replace');
+      const sr = host?.shadowRoot ?? null;
+      const replaceBtn = sr?.getElementById('vani-replace') ?? null;
       const computedBg = replaceBtn ? getComputedStyle(replaceBtn).backgroundColor : 'none';
       const computedSpacing = replaceBtn ? getComputedStyle(replaceBtn).letterSpacing : 'none';
       results.shadowMounted = Boolean(sr);
@@ -83,40 +85,40 @@
 
       replaceBtn?.click();
       await waitMs(50);
-      results.replacedText = ta.value === 'Dear Professor, I cannot submit tomorrow due to pending work.';
+      results.replacedText = ta?.value === 'Dear Professor, I cannot submit tomorrow due to pending work.';
 
       sr?.getElementById('vani-undo')?.click();
       await waitMs(50);
-      results.undidText = ta.value === originalVal;
+      results.undidText = ta?.value === originalVal;
 
       // 3. Test plain <input type="text">
-      const inp = document.getElementById('plainInput');
-      inp.focus();
-      window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      const inp = /** @type {HTMLInputElement | null} */ (document.getElementById('plainInput'));
+      inp?.focus();
+      globalThis.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
       await waitMs(120);
       sr?.getElementById('vani-replace')?.click();
       await waitMs(50);
-      results.inputReplaced = inp.value.includes('Dear Professor');
+      results.inputReplaced = Boolean(inp?.value.includes('Dear Professor'));
       sr?.getElementById('vani-undo')?.click();
       await waitMs(50);
-      results.inputUndid = inp.value === 'tell manager need one more day';
+      results.inputUndid = inp?.value === 'tell manager need one more day';
 
       // 4. Test <div contenteditable="true">
       const ce = document.getElementById('plainEditable');
-      ce.focus();
-      window.__vaniTrigger({ type: 'OPEN_COMPANION', action: 'say_it_better' });
+      ce?.focus();
+      globalThis.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
       await waitMs(120);
       sr?.getElementById('vani-replace')?.click();
       await waitMs(50);
-      results.contentEditableReplaced = ce.textContent.includes('Dear Professor');
+      results.contentEditableReplaced = Boolean(ce?.textContent?.includes('Dear Professor'));
       sr?.getElementById('vani-undo')?.click();
       await waitMs(50);
-      results.contentEditableUndid = ce.textContent === 'hi mam apply kiya tha internship ke liye';
+      results.contentEditableUndid = ce?.textContent === 'hi mam apply kiya tha internship ke liye';
 
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await waitMs(80);
-      results.incomingCaptured = Boolean(window.__lastTransformPayload?.incoming_message?.includes('Friday'));
-      results.escapeDismissed = sr.getElementById('vani-container').innerHTML === '';
+      results.incomingCaptured = Boolean(globalThis.__lastTransformPayload?.incoming_message?.includes('Friday'));
+      results.escapeDismissed = sr?.getElementById('vani-container')?.innerHTML === '';
 
       const out = document.createElement('pre');
       out.id = 'harness-results';
