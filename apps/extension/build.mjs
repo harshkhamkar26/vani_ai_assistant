@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 mkdirSync('dist', { recursive: true });
 
@@ -14,5 +14,6 @@ await build({
 });
 
 copyFileSync('manifest.json', 'dist/manifest.json');
-copyFileSync('src/popup.html', 'dist/popup.html');
+const popupHtml = readFileSync('src/popup.html', 'utf-8').replace('src="popup.tsx"', 'src="popup.js"');
+writeFileSync('dist/popup.html', popupHtml, 'utf-8');
 console.log('Built Chrome MV3 React extension into apps/extension/dist');

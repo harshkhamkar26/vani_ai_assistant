@@ -1,145 +1,39 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Extension DOM &amp; Shadow DOM Test Harness</title>
-  <style>
-    /* Hostile host-page styles to verify Shadow DOM isolation */
-    button { background: red !important; color: yellow !important; font-size: 42px !important; }
-    * { letter-spacing: 8px; }
-  </style>
-</head>
-<body>
-  <main>
-    <div data-vani-incoming="true">Incoming WhatsApp message: Can we push release to Friday?</div>
-    <form id="plainForm" autocomplete="off">
-      <input id="plainInput" type="text" value="tell manager need one more day" aria-label="Plain text input">
-      <textarea id="plainTextarea" aria-label="Plain textarea">Sir kal assignment submit nahi kar paunga because thoda pending work hai.</textarea>
-      <div id="plainEditable" contenteditable="true" title="Rich editable box">hi mam apply kiya tha internship ke liye</div>
-      <input id="secretPass" type="password" value="SuperSecret123!" autocomplete="current-password" aria-label="Password field">
-      <button type="submit">Submit Form</button>
-    </form>
-  </main>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extension DOM &amp; Shadow DOM Test Harness</title>
+    <link rel="stylesheet" href="./harness_host.css">
+  </head>
+  <body class="harness-host">
+    <main>
+      <h1>Extension DOM &amp; Shadow DOM Test Harness</h1>
+      <p data-vani-incoming="true">Incoming WhatsApp message: Can we push release to Friday?</p>
 
-  <script>
-    /** @type {any} */
-    const testGlobal = globalThis;
+      <section aria-labelledby="formHeading">
+        <h2 id="formHeading">Standard Form Fields</h2>
+        <form id="plainForm" autocomplete="off">
+          <label for="plainInput">Short Note</label>
+          <input id="plainInput" type="text" value="tell manager need one more day">
 
-    // Local chrome.* test shim so apps/extension/dist/content.js executes in standalone Chromium
-    testGlobal.chrome = {
-      runtime: {
-        lastError: null,
-        onMessage: {
-          /** @param {(msg: any) => void} fn */
-          addListener: (fn) => { testGlobal.__vaniTrigger = fn; }
-        },
-        /**
-         * @param {any} msg
-         * @param {(resp: any) => void} cb
-         */
-        sendMessage: (msg, cb) => {
-          if (msg.type === 'CHECK_SITE_ALLOWED') {
-            cb({ allowed: true, isSensitive: false });
-          } else if (msg.type === 'RUN_TRANSFORM') {
-            testGlobal.__lastTransformPayload = msg.payload;
-            cb({
-              ok: true,
-              data: {
-                request_id: 'req_test',
-                detected_language: 'hi-Latn+en',
-                target_language: 'en-IN',
-                context: msg.payload.context,
-                primary: {
-                  label: 'More Polite',
-                  text: 'Dear Professor, I cannot submit tomorrow due to pending work.',
-                  reassurance_note: 'Kept your respectful request.'
-                },
-                alternatives: [{ label: 'Shorter', text: 'May I submit a day late?' }],
-                provider: 'mock',
-                model: 'vani-mock-v1',
-                latency_ms: 12
-              }
-            });
-          }
-        }
-      }
-    };
-  </script>
-  <script type="module" src="../apps/extension/dist/content.js"></script>
-  <script type="module">
-    /** @param {number} ms */
-    const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    /** @type {any} */
-    const testHost = globalThis;
+          <label for="plainTextarea">Draft Message</label>
+          <textarea id="plainTextarea">Sir kal assignment submit nahi kar paunga because thoda pending work hai.</textarea>
 
-    window.addEventListener('load', async () => {
-      /** @type {Record<string, boolean>} */
-      const results = {};
-      // 1. Test password field is blocked
-      const pw = document.getElementById('secretPass');
-      pw?.focus();
-      testHost.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
-      await waitMs(40);
-      results.passwordBlocked = !document.querySelector('vani-companion-host');
+          <label for="secretPass">Password Field (Blocked by Default)</label>
+          <input id="secretPass" type="password" value="SuperSecret123!" autocomplete="current-password">
 
-      // 2. Test textarea summoning, Shadow DOM style isolation, Replace, and Undo
-      const ta = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('plainTextarea'));
-      const originalVal = ta?.value ?? '';
-      ta?.focus();
-      testHost.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
-      await waitMs(120);
+          <button type="submit">Submit Form</button>
+        </form>
+      </section>
 
-      const host = document.querySelector('vani-companion-host');
-      const sr = host?.shadowRoot ?? null;
-      const replaceBtn = sr?.getElementById('vani-replace') ?? null;
-      const computedBg = replaceBtn ? getComputedStyle(replaceBtn).backgroundColor : 'none';
-      const computedSpacing = replaceBtn ? getComputedStyle(replaceBtn).letterSpacing : 'none';
-      results.shadowMounted = Boolean(sr);
-      results.styleIsolated = computedBg !== 'rgb(255, 0, 0)' && computedSpacing !== '8px';
+      <section aria-labelledby="richHeading">
+        <h2 id="richHeading">Rich ContentEditable Composer</h2>
+        <div id="plainEditable" contenteditable="true">hi mam apply kiya tha internship ke liye</div>
+      </section>
+    </main>
 
-      replaceBtn?.click();
-      await waitMs(50);
-      results.replacedText = ta?.value === 'Dear Professor, I cannot submit tomorrow due to pending work.';
-
-      sr?.getElementById('vani-undo')?.click();
-      await waitMs(50);
-      results.undidText = ta?.value === originalVal;
-
-      // 3. Test plain <input type="text">
-      const inp = /** @type {HTMLInputElement | null} */ (document.getElementById('plainInput'));
-      inp?.focus();
-      testHost.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
-      await waitMs(120);
-      sr?.getElementById('vani-replace')?.click();
-      await waitMs(50);
-      results.inputReplaced = Boolean(inp?.value.includes('Dear Professor'));
-      sr?.getElementById('vani-undo')?.click();
-      await waitMs(50);
-      results.inputUndid = inp?.value === 'tell manager need one more day';
-
-      // 4. Test <div contenteditable="true">
-      const ce = document.getElementById('plainEditable');
-      ce?.focus();
-      testHost.__vaniTrigger?.({ type: 'OPEN_COMPANION', action: 'say_it_better' });
-      await waitMs(120);
-      sr?.getElementById('vani-replace')?.click();
-      await waitMs(50);
-      results.contentEditableReplaced = Boolean(ce?.textContent?.includes('Dear Professor'));
-      sr?.getElementById('vani-undo')?.click();
-      await waitMs(50);
-      results.contentEditableUndid = ce?.textContent === 'hi mam apply kiya tha internship ke liye';
-
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      await waitMs(80);
-      results.incomingCaptured = Boolean(testHost.__lastTransformPayload?.incoming_message?.includes('Friday'));
-      results.escapeDismissed = sr?.getElementById('vani-container')?.innerHTML === '';
-
-      const out = document.createElement('pre');
-      out.id = 'harness-results';
-      out.textContent = JSON.stringify(results);
-      document.body.appendChild(out);
-    });
-  </script>
-</body>
+    <script type="module" src="./extension_dom_harness.js"></script>
+    <script type="module" src="../apps/extension/dist/content.js"></script>
+  </body>
 </html>

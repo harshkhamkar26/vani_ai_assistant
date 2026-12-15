@@ -1,0 +1,15 @@
+/* Hostile host-page styles used by extension_dom_harness.html to verify Shadow DOM style isolation. */
+body {
+  font-family: system-ui, sans-serif;
+  margin: 24px;
+}
+
+button {
+  background: red;
+  color: yellow;
+  font-size: 42px;
+}
+
+.harness-host {
+  letter-spacing: 8px;
+}
