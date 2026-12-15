@@ -25,7 +25,7 @@
   </style>
 </head>
 <body class="vani-root">
-  <div class="wrap">
+  <main class="wrap">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
       <div>
         <h1>Vani Design System — Component States</h1>
@@ -55,12 +55,12 @@
         <button class="vani-chip is-error" type="button">Failed</button>
         <button class="vani-chip" type="button" disabled>Disabled</button>
         <button class="vani-context-badge" type="button" aria-expanded="false">Writing to: Professor ▾</button>
-        <label class="vani-switch" aria-label="Preserve mixed-language">
-          <input type="checkbox" checked />
+        <label class="vani-switch">
+          <input type="checkbox" checked aria-label="Preserve mixed-language" />
           <span class="vani-switch-track"></span>
         </label>
-        <label class="vani-switch" aria-label="Disabled setting">
-          <input type="checkbox" disabled />
+        <label class="vani-switch">
+          <input type="checkbox" disabled aria-label="Disabled setting" />
           <span class="vani-switch-track"></span>
         </label>
       </div>
@@ -108,7 +108,7 @@
         </article>
       </div>
     </section>
-  </div>
+  </main>
 
   <script>
     document.getElementById('toggleTheme').addEventListener('click', (e) => {

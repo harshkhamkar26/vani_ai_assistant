@@ -14,7 +14,7 @@
       --paper-deep: #f2ebe0;
       --ink: #1e1915;
       --ink-soft: #5c534a;
-      --ink-muted: #84796e;
+      --ink-muted: #6b6156;
       --terracotta: #b34222;
       --terracotta-soft: #faeae5;
       --sage: #1f5b48;
@@ -32,7 +32,7 @@
       --paper-deep: #2a241e;
       --ink: #f6f0e6;
       --ink-soft: #cabfb2;
-      --ink-muted: #988d81;
+      --ink-muted: #a69b8f;
       --terracotta: #e67352;
       --terracotta-soft: rgba(230, 115, 82, 0.16);
       --sage: #58b897;
@@ -61,6 +61,7 @@
       top: 0;
       z-index: 40;
       background: rgba(250, 246, 238, 0.9);
+      -webkit-backdrop-filter: blur(10px);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--hairline);
       padding: 12px 28px;
@@ -569,11 +570,11 @@
       <span class="brand-badge">Direction B · Editorial Companion</span>
     </div>
     <nav class="view-nav" aria-label="Prototype views">
-      <button class="nav-pill active" data-view="inline">1. Floating Toolbar</button>
-      <button class="nav-pill" data-view="compare">2. Suggestion Card</button>
-      <button class="nav-pill" data-view="popup">3. Extension Popup</button>
-      <button class="nav-pill" data-view="settings">4. Studio Settings</button>
-      <button class="nav-pill" data-view="mobile">5. Mobile View</button>
+      <button type="button" class="nav-pill active" data-view="inline">1. Floating Toolbar</button>
+      <button type="button" class="nav-pill" data-view="compare">2. Suggestion Card</button>
+      <button type="button" class="nav-pill" data-view="popup">3. Extension Popup</button>
+      <button type="button" class="nav-pill" data-view="settings">4. Studio Settings</button>
+      <button type="button" class="nav-pill" data-view="mobile">5. Mobile View</button>
     </nav>
     <div style="display:flex;gap:8px;">
       <button class="util-btn" id="themeBtn" type="button">Warm Dark</button>
@@ -709,7 +710,7 @@
             <strong>Help me on this website</strong>
             <div style="font-size:12px;color:var(--ink-muted);">Turn off anytime per site</div>
           </div>
-          <label class="warm-toggle"><input type="checkbox" checked /><span class="warm-track"></span></label>
+          <label class="warm-toggle"><input type="checkbox" checked aria-label="Help me on this website" /><span class="warm-track"></span></label>
         </div>
         <div class="pocket-item">
           <div>
@@ -744,7 +745,7 @@
               <strong>I naturally think in</strong>
               <div style="font-size:12.5px;color:var(--ink-muted);">Your comfort language for rough ideas</div>
             </div>
-            <select id="thinkLang">
+            <select id="thinkLang" aria-label="I naturally think in">
               <option>Hindi / Hinglish</option>
               <option>Marathi</option>
               <option>Gujarati</option>
@@ -757,7 +758,7 @@
               <strong>Default output language</strong>
               <div style="font-size:12.5px;color:var(--ink-muted);">Per-context override always 1 click away</div>
             </div>
-            <select id="outLang">
+            <select id="outLang" aria-label="Default output language">
               <option>English (Indian)</option>
               <option>English (US)</option>
               <option>Hindi (Devanagari)</option>
@@ -769,7 +770,7 @@
               <strong>Keep my mixed-language style with friends</strong>
               <div style="font-size:12.5px;color:var(--ink-muted);">Polishes Hinglish as natural Hinglish on WhatsApp</div>
             </div>
-            <label class="warm-toggle"><input type="checkbox" id="mixCheck" checked /><span class="warm-track"></span></label>
+            <label class="warm-toggle"><input type="checkbox" id="mixCheck" checked aria-label="Keep mixed-language style with friends" /><span class="warm-track"></span></label>
           </div>
           <div class="pref-row">
             <div>

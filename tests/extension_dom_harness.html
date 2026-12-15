@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Extension DOM &amp; Shadow DOM Test Harness</title>
   <style>
     /* Hostile host-page styles to verify Shadow DOM isolation */
@@ -11,10 +12,10 @@
 </head>
 <body>
   <form id="plainForm">
-    <input id="plainInput" type="text" value="tell manager need one more day" />
-    <textarea id="plainTextarea">Sir kal assignment submit nahi kar paunga because thoda pending work hai.</textarea>
-    <div id="plainEditable" contenteditable="true">hi mam apply kiya tha internship ke liye</div>
-    <input id="secretPass" type="password" value="SuperSecret123!" />
+    <input id="plainInput" type="text" value="tell manager need one more day" aria-label="Plain text input" />
+    <textarea id="plainTextarea" aria-label="Plain textarea">Sir kal assignment submit nahi kar paunga because thoda pending work hai.</textarea>
+    <div id="plainEditable" contenteditable="true" role="textbox" aria-label="Rich editable box">hi mam apply kiya tha internship ke liye</div>
+    <input id="secretPass" type="password" value="SuperSecret123!" aria-label="Password field" />
   </form>
 
   <script>

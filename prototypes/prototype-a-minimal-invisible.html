@@ -587,11 +587,11 @@
       <span>Minimal &amp; Invisible</span>
     </div>
     <nav class="view-tabs" aria-label="Prototype views">
-      <button class="view-tab active" data-view="inline">1. Floating Toolbar</button>
-      <button class="view-tab" data-view="compare">2. Suggestion Card</button>
-      <button class="view-tab" data-view="popup">3. Extension Popup</button>
-      <button class="view-tab" data-view="settings">4. Settings</button>
-      <button class="view-tab" data-view="mobile">5. Mobile View</button>
+      <button type="button" class="view-tab active" data-view="inline">1. Floating Toolbar</button>
+      <button type="button" class="view-tab" data-view="compare">2. Suggestion Card</button>
+      <button type="button" class="view-tab" data-view="popup">3. Extension Popup</button>
+      <button type="button" class="view-tab" data-view="settings">4. Settings</button>
+      <button type="button" class="view-tab" data-view="mobile">5. Mobile View</button>
     </nav>
     <div class="bar-actions">
       <button class="btn-ghost" id="themeBtn" type="button">Dark mode</button>
@@ -725,8 +725,8 @@
             <strong>mail.google.com</strong>
             <div class="popup-sub">Active on explicit trigger only</div>
           </div>
-          <label class="switch" aria-label="Enable on this site">
-            <input type="checkbox" checked />
+          <label class="switch">
+            <input type="checkbox" checked aria-label="Enable on this site" />
             <span class="slider"></span>
           </label>
         </div>
@@ -790,7 +790,7 @@
             <strong>Preserve mixed-language writing</strong>
             <div class="popup-sub">Keep natural Hinglish intact for Friends &amp; Family</div>
           </div>
-          <label class="switch"><input type="checkbox" checked /><span class="slider"></span></label>
+          <label class="switch"><input type="checkbox" checked aria-label="Preserve mixed-language writing" /><span class="slider"></span></label>
         </div>
 
         <div class="settings-group-title">Privacy &amp; Control</div>
@@ -799,7 +799,7 @@
             <strong>Block sensitive websites automatically</strong>
             <div class="popup-sub">Never inject into banking, tax, or payment pages</div>
           </div>
-          <label class="switch"><input type="checkbox" checked /><span class="slider"></span></label>
+          <label class="switch"><input type="checkbox" checked aria-label="Block sensitive websites automatically" /><span class="slider"></span></label>
         </div>
         <div class="setting-row">
           <div>
