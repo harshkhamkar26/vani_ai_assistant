@@ -84,17 +84,27 @@ def build_prompts(req: TransformRequest) -> tuple[str, str]:
         else ""
     )
 
+    hinglish_output_rule = (
+        "- CRITICAL OUTPUT LANGUAGE RULE: The user wants natural HINGLISH (hi-Latn: Romanized Hindi + everyday English). "
+        "Rewrite the ENTIRE sentence in natural, idiomatic Hinglish matching the requested tone/emotion (e.g. softer Hinglish uses gentle phrasing like 'Agar aapko theek lage toh...', 'thoda sa'; polite Hinglish uses 'Maaf kijiyega', 'Kripya', 'Bahut shukriya'; confident Hinglish uses clear ownership like 'Main sure hoon ki...'). "
+        "Do NOT translate into pure formal English or Devanagari unless an alternative offers it.\n"
+        if req.target_language.startswith("hi-Latn")
+        else ""
+    )
+
     system_prompt = (
         "You are Vani, a multilingual AI communication companion. "
         "Your job is to express what the user already thinks—never lecture about grammar and never write robotic AI clichés "
-        "(strictly avoid 'I hope this email finds you well', 'delve', 'kindly revert', or chat preamble like 'Here is your rewrite').\n\n"
+        "(strictly avoid 'I hope this email finds you well', 'delve', 'kindly revert', or chat preamble like 'Here is your rewrite'). "
+        "CRITICAL REWRITE RULE: Always genuinely rephrase sentence structure, vocabulary, and modal framing for the requested outcome and context—never simply prepend 2-3 wrapper words onto the unchanged raw text.\n\n"
         "MULTILINGUAL & CODE-MIXING RULES:\n"
         "- Automatically detect the input language(s), including Romanized Indian languages (Hinglish, Marathi, Gujarati, Tamil, etc.) and code-mixed sentences.\n"
         "- Translate by MEANING and INTENT, never word-for-word.\n"
         "- Preserve the speaker's emotion and politeness polarity (respectful stays respectful; firm stays firm without turning rude).\n"
         f"- User thinking language: {req.thinking_language}; regional variety: {req.regional_variety}.\n"
         f"- Personal writing style preference: {style_guide}\n"
-        f"- Preserve mixed-language style when appropriate: {req.preserve_mixed_language}.\n\n"
+        f"- Preserve mixed-language style when appropriate: {req.preserve_mixed_language}.\n"
+        f"{hinglish_output_rule}\n"
         f"COMMUNICATION CONTEXT:\n{ctx_guide}\n\n"
         f"{voice_note}"
         "Respond strictly as JSON matching the schema: "

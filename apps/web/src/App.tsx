@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   COMMUNICATION_CONTEXTS,
   SAY_IT_BETTER_OUTCOMES,
@@ -22,6 +22,7 @@ import { SplitText } from './components/reactbits/SplitText';
 import { SpotlightCard } from './components/reactbits/SpotlightCard';
 import { SocialBridgeView } from './components/SocialBridgeView';
 import { DesignSystemReactView } from './components/DesignSystemReactView';
+import { MobileWhatsAppCompanion } from './components/MobileWhatsAppCompanion';
 
 const API_URL = import.meta.env.VITE_API_BASE_URL || '';
 const TOKEN_KEY = 'vani_auth_token';
@@ -45,13 +46,32 @@ const DEFAULT_PREFS: UserPreferences = {
   ],
 };
 
-type TabKey = 'studio' | 'bridge' | 'languages' | 'privacy' | 'design' | 'account';
+type TabKey = 'studio' | 'mobile' | 'bridge' | 'languages' | 'privacy' | 'design' | 'account';
+
+interface SpeechRecInstance {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((e: {
+    resultIndex: number;
+    results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
+  }) => void) | null;
+  onerror: ((e: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
 
 export default function App() {
-  const [tab, setTab] = useState<TabKey>('studio');
+  const urlParams = useMemo(() => new URLSearchParams(window.location.search), []);
+  const sharedTextParam = (urlParams.get('share_text') || urlParams.get('text') || '').trim();
+  const initialModeMobile = urlParams.get('mode') === 'whatsapp' || Boolean(sharedTextParam);
+
+  const [tab, setTab] = useState<TabKey>(initialModeMobile ? 'mobile' : 'studio');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [sessionUser, setSessionUser] = useState<AuthSession['user'] | null>(null);
+  const [engineInfo, setEngineInfo] = useState<string>('Checking engine…');
 
   const client = useMemo(
     () =>
@@ -64,7 +84,8 @@ export default function App() {
 
   // Studio sandbox state
   const [draft, setDraft] = useState(
-    'Sir kal assignment submit nahi kar paunga because thoda pending work hai and mujhe viral fever bhi tha.'
+    sharedTextParam ||
+      'Sir kal assignment submit nahi kar paunga because thoda pending work hai and mujhe viral fever bhi tha.'
   );
   const [action, setAction] = useState<WritingAction>('say_it_better');
   const [outcome, setOutcome] = useState<SayItBetterOutcome>('more_polite');
@@ -80,7 +101,10 @@ export default function App() {
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [showMoreEmotions, setShowMoreEmotions] = useState(false);
   const [listening, setListening] = useState(false);
+  const [voiceLang, setVoiceLang] = useState<'hi-IN' | 'en-IN' | 'mr-IN' | 'gu-IN'>('hi-IN');
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const recognitionRef = useRef<SpeechRecInstance | null>(null);
+  const latestTranscriptRef = useRef<string>('');
 
   const smartHint = useMemo(() => suggestActionForText(draft, false), [draft]);
 
@@ -136,7 +160,26 @@ export default function App() {
       .catch(() => {});
   }, [client, token]);
 
-  async function runTransform(overrideAction?: WritingAction, overrideOutcome?: SayItBetterOutcome) {
+  useEffect(() => {
+    fetch(`${API_URL}/v1/health`)
+      .then((r) => r.json())
+      .then((d: { provider?: string }) => {
+        if (!d?.provider || d.provider === 'mock') {
+          setEngineInfo('Offline Linguistic Engine (configure GEMINI/GROQ key on server for full generative AI)');
+        } else {
+          setEngineInfo(`Live Neural Engine: ${d.provider}`);
+        }
+      })
+      .catch(() => setEngineInfo('API unreachable'));
+  }, []);
+
+  async function runTransform(
+    overrideAction?: WritingAction,
+    overrideOutcome?: SayItBetterOutcome,
+    overrideText?: string
+  ) {
+    const sourceText = (overrideText ?? draft).trim();
+    if (!sourceText) return;
     setLoading(true);
     setApiError(null);
     setStatusBanner(null);
@@ -144,7 +187,7 @@ export default function App() {
     const activeOutcome = overrideOutcome ?? outcome;
     try {
       const response = await client.transform({
-        text: draft,
+        text: sourceText,
         action: activeAction,
         outcome: activeOutcome,
         context,
@@ -166,49 +209,102 @@ export default function App() {
     }
   }
 
+  function stopVoiceDictation() {
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // Ignore already stopped state
+    }
+    recognitionRef.current = null;
+    setListening(false);
+  }
+
   function startVoiceDictation() {
+    if (listening) {
+      stopVoiceDictation();
+      return;
+    }
+
     const win = window as unknown as {
-      SpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        onerror: (() => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-      };
-      webkitSpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        onerror: (() => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-      };
+      SpeechRecognition?: new () => SpeechRecInstance;
+      webkitSpeechRecognition?: new () => SpeechRecInstance;
     };
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) {
-      setVoiceNote('Browser voice dictation unavailable here—type rough spoken words directly and click Voice Polish.');
+      setVoiceNote(
+        'Voice input needs Chrome, Edge, or Android Chrome over HTTPS. You can type rough speech below and click Voice Polish.'
+      );
       return;
     }
-    setVoiceNote('Listening… speak naturally in your language.');
+
+    latestTranscriptRef.current = '';
+    setVoiceNote(`Listening (${voiceLang})… speak naturally, then tap Stop Mic.`);
     setListening(true);
+
     const rec = new SpeechRec();
-    rec.lang = prefs.thinking_language.startsWith('hi') ? 'hi-IN' : 'en-IN';
-    rec.interimResults = false;
+    recognitionRef.current = rec;
+    rec.lang = voiceLang;
+    rec.continuous = true;
+    rec.interimResults = true;
+
     rec.onresult = (ev) => {
-      const spoken = ev.results?.[0]?.[0]?.transcript?.trim() || '';
-      if (spoken) {
-        setDraft(spoken);
-        setAction('voice_polish');
-        void runTransform('voice_polish', outcome);
+      let combined = '';
+      for (let i = 0; i < ev.results.length; i += 1) {
+        combined += ev.results[i]?.[0]?.transcript || '';
+        combined += ' ';
       }
-      setVoiceNote(spoken ? `Captured speech: "${spoken}"` : null);
+      const cleanSpoken = combined.trim();
+      if (cleanSpoken) {
+        latestTranscriptRef.current = cleanSpoken;
+        setDraft(cleanSpoken);
+        setVoiceNote(`Heard: "${cleanSpoken}"`);
+      }
     };
-    rec.onerror = () => {
-      setVoiceNote('Microphone access denied or idle—no audio saved.');
+
+    rec.onerror = (ev) => {
+      const code = ev?.error || 'unknown';
+      const messages: Record<string, string> = {
+        'not-allowed': 'Microphone blocked by browser—click the lock icon beside the URL, allow Microphone, and retry.',
+        'no-speech': 'No speech heard—check mic volume and speak closer to your microphone.',
+        'audio-capture': 'No working microphone device was detected.',
+        network: 'Speech recognition needs an active connection in Chrome/Edge.',
+        'language-not-supported': `Voice locale ${voiceLang} is unavailable—try English (en-IN) or Hindi (hi-IN).`,
+        aborted: 'Stopped listening.',
+      };
+      setVoiceNote(messages[code] || `Microphone error (${code}).`);
+      setListening(false);
+      recognitionRef.current = null;
     };
-    rec.onend = () => setListening(false);
-    rec.start();
+
+    rec.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+      const finalSpoken = latestTranscriptRef.current.trim();
+      if (finalSpoken) {
+        setAction('voice_polish');
+        void runTransform('voice_polish', outcome, finalSpoken);
+      }
+    };
+
+    try {
+      rec.start();
+    } catch {
+      setListening(false);
+      setVoiceNote('Could not start microphone—ensure no other tab is locking the mic.');
+    }
+  }
+
+  function speakOutput(textToSpeak: string) {
+    if (!('speechSynthesis' in window) || !textToSpeak.trim()) {
+      setStatusBanner('Voice playback is not supported in this browser.');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(textToSpeak);
+    utter.lang = targetLang.startsWith('hi') ? 'hi-IN' : 'en-IN';
+    utter.rate = 0.96;
+    window.speechSynthesis.speak(utter);
+    setStatusBanner('Speaking suggestion aloud…');
   }
 
   const allOptions = useMemo(() => {
@@ -303,6 +399,7 @@ export default function App() {
             {(
               [
                 ['studio', 'Writing Studio'],
+                ['mobile', 'Phone & WhatsApp'],
                 ['bridge', 'Two-Way Bridge'],
                 ['languages', 'Languages & Voice'],
                 ['privacy', 'Privacy & Sites'],
@@ -340,7 +437,8 @@ export default function App() {
                 <SplitText text="Think in your language." accentSuffix="Say it naturally." />
               </h1>
               <p className="mt-1 text-sm text-vani-inkSoft">
-                Type a rough Hinglish, regional, or English thought below and test how Vani adapts it for any relationship.
+                Type a rough Hinglish, regional, or English thought below and test how Vani adapts it for any relationship.{' '}
+                <span className="font-semibold text-vani-terracotta">({engineInfo})</span>
               </p>
             </div>
 
@@ -452,17 +550,20 @@ export default function App() {
                     },
                     {
                       id: 'voice_polish',
-                      label: listening ? 'Listening…' : 'Voice Polish',
+                      label: listening ? 'Stop Mic & Polish' : 'Start Mic (Voice)',
                       badge: 'Mic',
-                      active: action === 'voice_polish' || listening,
+                      active: listening,
                       disabled: loading,
+                      onClick: startVoiceDictation,
+                    },
+                    {
+                      id: 'polish_spoken_draft',
+                      label: 'Clean Spoken Note',
+                      active: action === 'voice_polish',
+                      disabled: loading || !draft.trim(),
                       onClick: () => {
-                        if (draft.trim()) {
-                          setAction('voice_polish');
-                          runTransform('voice_polish', outcome);
-                        } else {
-                          startVoiceDictation();
-                        }
+                        setAction('voice_polish');
+                        runTransform('voice_polish', outcome);
                       },
                     },
                   ]}
@@ -473,7 +574,7 @@ export default function App() {
                 <span>
                   <strong className="text-vani-terracotta">Smart Suggestion:</strong> {smartHint.label}
                 </span>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={loading || !draft.trim()}
@@ -488,13 +589,24 @@ export default function App() {
                   >
                     Apply Suggestion
                   </button>
+                  <select
+                    aria-label="Voice input language"
+                    value={voiceLang}
+                    onChange={(e) => setVoiceLang(e.target.value as 'hi-IN' | 'en-IN' | 'mr-IN' | 'gu-IN')}
+                    className="rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-2 py-1 text-xs"
+                  >
+                    <option value="hi-IN">Mic: Hindi/Hinglish</option>
+                    <option value="en-IN">Mic: English (IN)</option>
+                    <option value="mr-IN">Mic: Marathi</option>
+                    <option value="gu-IN">Mic: Gujarati</option>
+                  </select>
                   <button
                     type="button"
                     onClick={startVoiceDictation}
-                    className="vani-btn vani-btn--secondary"
+                    className={`vani-btn ${listening ? 'vani-btn--primary' : 'vani-btn--secondary'}`}
                     style={{ minHeight: '30px', padding: '4px 10px', fontSize: '12px' }}
                   >
-                    {listening ? 'Listening…' : 'Speak (Mic)'}
+                    {listening ? 'Stop Mic' : 'Speak (Mic)'}
                   </button>
                 </div>
               </div>
@@ -627,6 +739,13 @@ export default function App() {
                     <button
                       type="button"
                       className="vani-btn vani-btn--secondary"
+                      onClick={() => speakOutput(currentOption.text)}
+                    >
+                      Listen (Speak)
+                    </button>
+                    <button
+                      type="button"
+                      className="vani-btn vani-btn--secondary"
                       disabled={undoStack.length === 0}
                       onClick={undoDraft}
                     >
@@ -638,6 +757,10 @@ export default function App() {
               </article>
             )}
           </section>
+        )}
+
+        {tab === 'mobile' && (
+          <MobileWhatsAppCompanion client={client} prefs={prefs} initialText={sharedTextParam} />
         )}
 
         {tab === 'bridge' && (

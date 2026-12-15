@@ -246,3 +246,38 @@ def test_evolution_emotions_voice_and_cross_platform_clients():
     assert ios.status_code == 200
     assert "commitments" in ios.json()["primary"]["text"]
 
+
+def test_hinglish_and_arbitrary_outcomes_truly_differentiate():
+    client = make_test_client()
+    # Test arbitrary input across distinct tones in Hinglish output mode
+    outputs = {}
+    for outcome in ["softer", "more_polite", "warmer", "firmer", "more_confident"]:
+        res = client.post(
+            "/v1/transform",
+            json={
+                "text": "kal report bhej do bahut jaldi chahiye",
+                "action": "say_it_better",
+                "outcome": outcome,
+                "context": "colleague",
+                "target_language": "hi-Latn",
+            },
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["target_language"] == "hi-Latn"
+        outputs[outcome] = body["primary"]["text"]
+
+    # Every selected outcome must yield a distinct natural Hinglish formulation
+    assert len(set(outputs.values())) == 5
+    assert "aaram se" in outputs["softer"] or "convenient" in outputs["softer"]
+    assert "maaf kijiyega" in outputs["more_polite"].lower()
+
+    # Check factory supports groq / openrouter / huggingface / ollama cleanly (explicitly clearing host env keys)
+    from app.providers.factory import create_provider
+    base_clear = dict(gemini_api_key="", groq_api_key="", openrouter_api_key="", openai_api_key="", anthropic_api_key="", hf_token="", ollama_base_url="")
+    assert create_provider(Settings(ai_provider="auto", **{**base_clear, "groq_api_key": "gsk_test"})).name == "groq"
+    assert create_provider(Settings(ai_provider="auto", **{**base_clear, "openrouter_api_key": "or_test"})).name == "openrouter"
+    assert create_provider(Settings(ai_provider="auto", **{**base_clear, "hf_token": "hf_test"})).name == "huggingface"
+    assert create_provider(Settings(ai_provider="auto", **{**base_clear, "ollama_base_url": "http://127.0.0.1:11434"})).name == "ollama"
+
+

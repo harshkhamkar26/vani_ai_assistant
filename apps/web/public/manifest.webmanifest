@@ -1,0 +1,18 @@
+{
+  "name": "Vani — AI Communication Companion",
+  "short_name": "Vani AI",
+  "description": "Think naturally in Hinglish, Hindi, or any language and express clearly inside WhatsApp, Gmail, and more.",
+  "start_url": "/?mode=whatsapp",
+  "display": "standalone",
+  "background_color": "#FAF6EE",
+  "theme_color": "#B34222",
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "params": {
+      "title": "share_title",
+      "text": "share_text",
+      "url": "share_url"
+    }
+  }
+}

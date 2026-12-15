@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.vani.keyboard">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only used when user taps an explicit AI rewrite/translate chip; never passive keylogging -->
+    <!-- Used only when the user taps an explicit AI rewrite/translate chip; never passive keylogging -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="false"
-        android:label="Vani AI Keyboard">
+        android:label="Vani AI Companion">
 
         <service
             android:name=".VaniInputMethodService"
@@ -21,5 +20,18 @@
                 android:name="android.view.im"
                 android:resource="@xml/method" />
         </service>
+
+        <!-- Appears directly inside WhatsApp / Gmail text selection popup menu -->
+        <activity
+            android:name=".VaniProcessTextActivity"
+            android:exported="true"
+            android:label="Vani Rewrite"
+            android:theme="@android:style/Theme.DeviceDefault.Light.Dialog.MinWidth">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
