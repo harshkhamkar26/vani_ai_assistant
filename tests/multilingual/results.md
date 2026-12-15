@@ -2,12 +2,12 @@
 
 - **Runner Provider:** `mock` (`vani-mock-v1`) — deterministic local verification (no live LLM API key configured in `.env`).
 - **Score:** **15 / 15** structural & invariant checks passed.
-- **Observed Latency (Mock Engine):** avg `1.1ms`, max `2ms`.
+- **Observed Latency (Mock Engine):** avg `1.3ms`, max `3ms`.
 
 | ID | Category | Input (truncated) | Output (truncated) | Detected | Result | Notes |
 | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
 | `ml-01-hinglish-professor` | Hinglish / code-mixed input | Sir kal assignment submit nahi kar paunga because thoda… | Dear Professor, I won't be able to submit the assignment tomorrow… | `hi-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
-| `ml-02-hinglish-preserve-friend` | Code-mixing preserved (Friend) | kal assignment submit nahi kar paunga because thoda pen… | Yaar, hope sab badhiya chal raha hai! Bas yeh batana tha ki kal a… | `hi-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
+| `ml-02-hinglish-preserve-friend` | Code-mixing preserved (Friend) | kal assignment submit nahi kar paunga because thoda pen… | Yaar, hope sab badhiya chal raha hai! Kal assignment submit nahi … | `hi-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
 | `ml-03-marathi-translit` | Transliterated input (Marathi-English) | Udya office la yeu shakanar nahi because gharche urgent… | Hello, I won't be able to make it tomorrow due to an urgent famil… | `mr-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
 | `ml-04-pure-hindi-devanagari` | Pure native-language input (Hindi) | क्या आप कृपया मेरा रेज़्यूमे देख सकते हैं? | Hello, could I kindly check with you on this? क्या आप कृपया मेरा … | `hi-Deva` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
 | `ml-05-mixed-scripts` | Mixed scripts (Devanagari + English) | Sir कल का lecture miss हो गया because of train delay, n… | Dear Professor, could I kindly check with you on this? कल का lect… | `hi-Deva+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |

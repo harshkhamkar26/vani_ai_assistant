@@ -152,6 +152,31 @@ def _english_to_hinglish_core(text: str) -> str:
     return _clean_spacing(out).rstrip(".")
 
 
+def _inflect_hinglish_clause(clause: str, outcome: str) -> str:
+    """Shift inner Hinglish verb imperatives, urgency, and negation by emotional register."""
+    s = clause.strip()
+    if outcome in ("softer", "more_empathetic", "more_diplomatic"):
+        s = re.sub(r"\bbahut jaldi chahiye\b", "jab aapke liye possible ho", s, flags=re.I)
+        s = re.sub(r"\bjaldi chahiye\b", "thoda time nikal kar dekh lijiyega", s, flags=re.I)
+        s = re.sub(r"\bbhej do\b|\bbhejo\b", "bhej payenge kya", s, flags=re.I)
+        s = re.sub(r"\bkar do\b|\bkaro\b", "kar payenge kya", s, flags=re.I)
+        s = re.sub(r"\bde do\b|\bdo\b", "de payenge kya", s, flags=re.I)
+        s = re.sub(r"\bbata do\b|\bbatao\b", "bata payenge kya", s, flags=re.I)
+        s = re.sub(r"\bnahi\b", "shayad nahi", s, count=1, flags=re.I)
+    elif outcome in ("more_polite", "warmer"):
+        s = re.sub(r"\bbahut jaldi chahiye\b", "thoda priority par chahiye tha", s, flags=re.I)
+        s = re.sub(r"\bjaldi chahiye\b", "thoda jaldi mil sake toh achha rahega", s, flags=re.I)
+        s = re.sub(r"\bbhej do\b|\bbhejo\b", "please bhej dijiyega", s, flags=re.I)
+        s = re.sub(r"\bkar do\b|\bkaro\b", "please kar dijiyega", s, flags=re.I)
+        s = re.sub(r"\bde do\b", "please de dijiyega", s, flags=re.I)
+        s = re.sub(r"\bbata do\b|\bbatao\b", "please bata dijiyega", s, flags=re.I)
+    elif outcome in ("firmer", "more_assertive"):
+        s = re.sub(r"\bbhej do\b|\bbhejo\b", "zaroor bhej dein", s, flags=re.I)
+        s = re.sub(r"\bkar do\b|\bkaro\b", "complete kar dein", s, flags=re.I)
+        s = re.sub(r"\bthoda\b", "", s, flags=re.I)
+    return _clean_spacing(s).rstrip(".")
+
+
 def _context_salutation(context: str, is_hinglish: bool = False) -> str:
     if is_hinglish:
         return {
@@ -504,16 +529,16 @@ class MockAdapter:
         if req.context == "friend" and "assignment" in t and outcome in ("more_polite", "balanced", None):
             return "Yaar, kal assignment submit nahi kar paunga kyunki thoda kaam pending hai aur fever bhi tha"
 
-        core_hi = _english_to_hinglish_core(req.text)
+        core_hi = _inflect_hinglish_clause(_english_to_hinglish_core(req.text), outcome)
         body = core_hi[0].lower() + core_hi[1:] if len(core_hi) > 1 else core_hi
         salutation = _context_salutation(req.context, is_hinglish=True)
 
         if req.context in ("friend", "family"):
             return {
-                "softer": f"{salutation}agar bura na lage toh ek baat bolni thi—{body}, koi tension nahi jab free ho batana",
+                "softer": f"{salutation}agar bura na lage toh {body}—koi rush nahi, jab free ho tab dekh lena",
                 "more_polite": f"{salutation}please thoda adjust kar lena, {body} — samajhne ke liye shukriya",
-                "warmer": f"{salutation}hope sab badhiya chal raha hai! Bas yeh batana tha ki {body}, baad mein aaram se baat karte hain",
-                "firmer": f"{salutation}seedhi baat bata raha hoon—{body}, is hisaab se plan kar lete hain",
+                "warmer": f"{salutation}hope sab badhiya chal raha hai! {core_hi}, baad mein aaram se baat karte hain",
+                "firmer": f"{salutation}seedhi baat yeh hai ki {body}, is hisaab se plan kar lete hain",
                 "more_confident": f"{salutation}tension mat lo, {body} — sab smoothly handle ho jayega",
                 "more_assertive": f"{salutation}clearly decide kar lete hain: {body}, taaki aage confusion na ho",
                 "more_diplomatic": f"{salutation}donon ke liye easy rahe isliye {body} — tumhe kya lagta hai?",
@@ -523,16 +548,16 @@ class MockAdapter:
             }.get(outcome, f"{salutation}{body}")
 
         return {
-            "softer": f"{salutation}agar aapko convenient lage toh kya hum dekh sakte hain ki {body}? Koi jaldi nahi hai, jab possible ho bataiyega.",
-            "more_polite": f"{salutation}maaf kijiyega, {body}. Agar possible ho toh please thoda support kar dijiye—aapke samajhne ke liye bahut shukriya.",
-            "warmer": f"{salutation}hope aap bilkul theek honge! Aapse politely share karna tha ki {body}. Aapke response ka intezaar rahega.",
-            "firmer": f"{salutation}clearly update karna chahta hoon ki {body}. Please is timeline ke hisaab se aage ka plan rakh lein.",
-            "more_confident": f"{salutation}main is par poori zimmedari se kaam kar raha hoon—{body}, aur aapko timely update mil jayega.",
-            "more_assertive": f"{salutation}humein is par ek clear decision lena hoga: {body}, taaki kaam bina delay ke aage badhe.",
-            "more_diplomatic": f"{salutation}donon sides ke liye practical rahe isliye {body}. Agar aapke paas koi better suggestion ho toh zaroor share karein.",
-            "more_empathetic": f"{salutation}main aapke schedule aur efforts ki respect karta hoon—{body}, hum milkar isey smoothly solve kar sakte hain.",
+            "softer": f"{salutation}agar aapko convenient lage toh {body}? Koi jaldi nahi hai, jab possible ho bataiyega.",
+            "more_polite": f"{salutation}maaf kijiyega disturb karne ke liye—kya {body}? Aapki help ke liye bahut shukriya.",
+            "warmer": f"{salutation}hope aap bilkul theek honge! {core_hi}—aapke response ka intezaar rahega, dhanyavaad.",
+            "firmer": f"{salutation}please note karein ki {body}. Timeline smooth rakhne ke liye samay par update dein.",
+            "more_confident": f"{salutation}{core_hi}—main poori zimmedari se isey aage badha raha hoon.",
+            "more_assertive": f"{salutation}humein is par abhi clear step chahiye: {body}, taaki kaam bina delay ke aage badhe.",
+            "more_diplomatic": f"{salutation}donon sides ke liye practical rahe isliye {body}. Agar koi better option ho toh zaroor share karein.",
+            "more_empathetic": f"{salutation}main aapke busy schedule ko samajhta hoon—{body}, hum milkar isey smoothly manage kar lenge.",
             "shorter": f"{salutation}{body.split(',')[0].strip()}.",
-            "simpler": f"{salutation}seedhe words mein: {body}.",
+            "simpler": f"{salutation}{body}.",
         }.get(outcome, f"{salutation}{body}.")
 
     def _hindi_devanagari_rewrite(self, req: TransformRequest) -> str:
