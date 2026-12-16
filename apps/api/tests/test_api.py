@@ -341,4 +341,52 @@ def test_local_suggest_cache_stream_guardrails_and_modes():
     assert metrics["requests"]["local_suggest_count"] >= 3
 
 
+def test_sov_to_svo_hinglish_and_imperative_sentence_framing():
+    client = make_test_client(daily_limit=100)
+
+    # Arbitrary Hinglish SOV -> Grammatical SVO English (never half-translated "bahut ... chahiye")
+    r1 = client.post(
+        "/v1/transform",
+        json={
+            "text": "kal report bhej do bahut jaldi chahiye",
+            "action": "say_it_better",
+            "outcome": "more_polite",
+            "context": "colleague",
+            "target_language": "en-IN",
+        },
+    ).json()["primary"]["text"]
+    assert "bahut" not in r1.lower() and "chahiye" not in r1.lower()
+    assert "share the report tomorrow" in r1.lower()
+
+    # Bare imperative with time constraint -> polite modal preserving 4 PM without "fast"
+    r2 = client.post(
+        "/v1/transform",
+        json={
+            "text": "send me the details fast by 4 PM",
+            "action": "say_it_better",
+            "outcome": "softer",
+            "context": "client",
+            "target_language": "en-IN",
+        },
+    ).json()["primary"]["text"]
+    assert "by 4 pm" in r2.lower()
+    assert "fast" not in r2.lower()
+    assert "could you please" in r2.lower()
+
+    # Running late + traffic reason
+    r3 = client.post(
+        "/v1/transform",
+        json={
+            "text": "aaj office late aaunga because traffic bahut hai",
+            "action": "say_it_better",
+            "outcome": "more_polite",
+            "context": "manager",
+            "target_language": "en-IN",
+        },
+    ).json()["primary"]["text"]
+    assert "heavy traffic" in r3.lower()
+    assert "aaunga" not in r3.lower()
+
+
+
 

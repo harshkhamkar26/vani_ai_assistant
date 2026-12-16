@@ -1,4 +1,5 @@
 import re
+from ..engine.linguistic import rewrite_clause_to_english
 from ..engine.local_nlp import detect_language_tag
 from ..schemas import TransformRequest
 from .base import ProviderResult
@@ -490,9 +491,13 @@ class MockAdapter:
         return self._rewrite_english_for_outcome(req, outcome)
 
     def _rewrite_english_for_outcome(self, req: TransformRequest, outcome: str) -> str:
+        salutation = _context_salutation(req.context, is_hinglish=False)
+        structured = rewrite_clause_to_english(req.text, outcome, req.context, salutation)
+        if structured:
+            return structured
+
         core = _hinglish_to_english_core(req.text)
         body = core[0].lower() + core[1:] if len(core) > 1 and not core.startswith("I ") and not core.startswith("I'") else core
-        salutation = _context_salutation(req.context, is_hinglish=False)
 
         if req.context == "friend":
             return {

@@ -2,7 +2,7 @@
 
 - **Runner Provider:** `mock` (`vani-mock-v1`) — deterministic local verification (no live LLM API key configured in `.env`).
 - **Score:** **18 / 18** structural & invariant checks passed.
-- **Observed Latency (Mock Engine):** avg `1.2ms`, max `3ms`.
+- **Observed Latency (Mock Engine):** avg `1.4ms`, max `3ms`.
 
 | ID | Category | Input (truncated) | Output (truncated) | Detected | Result | Notes |
 | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -12,7 +12,7 @@
 | `ml-04-pure-hindi-devanagari` | Pure native-language input (Hindi) | क्या आप कृपया मेरा रेज़्यूमे देख सकते हैं? | Hello, could I kindly check with you on this? क्या आप कृपया मेरा … | `hi-Deva` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
 | `ml-05-mixed-scripts` | Mixed scripts (Devanagari + English) | Sir कल का lecture miss हो गया because of train delay, n… | Dear Professor, could I kindly check with you on this? कल का lect… | `hi-Deva+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
 | `ml-06-short-fragment-intent` | Very short fragment (Intent Mode) | tell professor need two more days project | Hi Professor, I'm making steady progress on the project, though I… | `en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
-| `ml-07-long-text` | Very long text | Hi team, I wanted to share a detailed update on the Q4 … | I wanted to share a detailed update on the Q4 customer onboarding… | `en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
+| `ml-07-long-text` | Very long text | Hi team, I wanted to share a detailed update on the Q4 … | Hi, Could you share an update on the Hi team, I wanted to share a… | `en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
 | `ml-08-emoji-slang-genz` | Emoji and Gen Z slang | bhai client keeps asking free changes 😩 idk how to say … | Hello, I want to communicate this clearly: Client keeps asking fr… | `hi-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
 | `ml-09-sensitive-emotional` | Sensitive / emotional message (polarity preservation) | My grandmother was admitted to the hospital last night … | Hi, could I kindly check with you on this? My grandmother was adm… | `en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
 | `ml-10-english-to-hindi` | Any-to-any (English -> Hindi Devanagari) | Sir, I have some pending work so I cannot submit the as… | आदरणीय सर, वायरल बुखार और कुछ बाकी काम के कारण मैं कल असाइनमेंट ज… | `hi-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
