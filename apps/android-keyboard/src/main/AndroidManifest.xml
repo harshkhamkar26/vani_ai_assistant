@@ -47,6 +47,12 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <activity
+            android:name=".VaniDemoChatActivity"
+            android:exported="false"
+            android:label="Vani Demo Chat"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Appears directly inside WhatsApp / Gmail text selection popup menu -->
         <activity
             android:name=".VaniProcessTextActivity"

@@ -26,6 +26,7 @@ import { SpotlightCard } from './components/reactbits/SpotlightCard';
 import { SocialBridgeView } from './components/SocialBridgeView';
 import { DesignSystemReactView } from './components/DesignSystemReactView';
 import { MobileWhatsAppCompanion } from './components/MobileWhatsAppCompanion';
+import { LiveDemoPhoneApp } from './components/LiveDemoPhoneApp';
 
 const API_URL = import.meta.env.VITE_API_BASE_URL || '';
 const TOKEN_KEY = 'vani_auth_token';
@@ -49,7 +50,7 @@ const DEFAULT_PREFS: UserPreferences = {
   ],
 };
 
-type TabKey = 'studio' | 'mobile' | 'bridge' | 'languages' | 'privacy' | 'design' | 'account';
+type TabKey = 'demo' | 'studio' | 'mobile' | 'bridge' | 'languages' | 'privacy' | 'design' | 'account';
 
 interface SpeechRecInstance {
   lang: string;
@@ -69,8 +70,11 @@ export default function App() {
   const urlParams = useMemo(() => new URLSearchParams(window.location.search), []);
   const sharedTextParam = (urlParams.get('share_text') || urlParams.get('text') || '').trim();
   const initialModeMobile = urlParams.get('mode') === 'whatsapp' || Boolean(sharedTextParam);
+  const initialTabParam = urlParams.get('tab') as TabKey | null;
 
-  const [tab, setTab] = useState<TabKey>(initialModeMobile ? 'mobile' : 'studio');
+  const [tab, setTab] = useState<TabKey>(
+    initialModeMobile ? 'mobile' : initialTabParam && initialTabParam !== 'demo' ? initialTabParam : 'demo'
+  );
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [sessionUser, setSessionUser] = useState<AuthSession['user'] | null>(null);
@@ -437,6 +441,7 @@ export default function App() {
           <nav className="flex flex-wrap gap-1.5" aria-label="Dashboard sections">
             {(
               [
+                ['demo', 'Live Demo App'],
                 ['studio', 'Writing Studio'],
                 ['mobile', 'Phone & WhatsApp'],
                 ['bridge', 'Two-Way Bridge'],
@@ -469,6 +474,10 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-5xl px-6 py-8">
+        {tab === 'demo' && (
+          <LiveDemoPhoneApp client={client} prefs={prefs} onOpenStudio={() => setTab('studio')} />
+        )}
+
         {tab === 'studio' && (
           <section className="space-y-6" aria-label="Writing Studio">
             <div>

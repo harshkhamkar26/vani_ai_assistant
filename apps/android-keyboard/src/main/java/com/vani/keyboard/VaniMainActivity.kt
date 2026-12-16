@@ -14,10 +14,7 @@ import android.widget.TextView
 
 /**
  * Main launcher setup companion for Vani Android APK.
- * Guides users in 3 taps to enable:
- *   1) Vani AI Keyboard across all apps
- *   2) WhatsApp In-Chat Floating Toolbar (Accessibility + Overlay)
- *   3) Direct WhatsApp test chat (9321197992)
+ * Guides users to open the built-in Live Demo Chat or enable Vani Keyboard & WhatsApp toolbar.
  */
 class VaniMainActivity : Activity() {
 
@@ -26,8 +23,9 @@ class VaniMainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
             setBackgroundColor(0xFFFAF6EE.toInt())
-            setPadding(36, 42, 36, 36)
+            setPadding(36, 48, 36, 36)
         }
 
         val heading = TextView(this).apply {
@@ -36,12 +34,18 @@ class VaniMainActivity : Activity() {
             setTextColor(0xFF1E1915.toInt())
         }
         val subtitle = TextView(this).apply {
-            text = "Use AI directly inside WhatsApp chats without switching apps. Nothing is read or sent unless you tap a Vani button."
+            text = "Use AI directly inside WhatsApp & chat apps. Nothing is read or sent unless you tap a Vani chip."
             textSize = 14f
             setTextColor(0xFF554C43.toInt())
             setPadding(0, 10, 0, 22)
         }
 
+        val demoBtn = Button(this).apply {
+            text = "Open Live Demo Chat (Test Vani Keyboard)"
+            setOnClickListener {
+                startActivity(Intent(this@VaniMainActivity, VaniDemoChatActivity::class.java))
+            }
+        }
         val btn1 = Button(this).apply {
             text = "1. Enable Vani AI Keyboard"
             setOnClickListener {
@@ -82,11 +86,14 @@ class VaniMainActivity : Activity() {
             setPadding(0, 20, 0, 0)
         }
 
-        listOf(heading, subtitle, btn1, btn2, btn3, btn4, btn5, privacyNote).forEach {
+        listOf(heading, subtitle, demoBtn, btn1, btn2, btn3, btn4, btn5, privacyNote).forEach {
             root.addView(it)
         }
 
-        val scroll = ScrollView(this).apply { addView(root) }
+        val scroll = ScrollView(this).apply {
+            fitsSystemWindows = true
+            addView(root)
+        }
         setContentView(scroll)
     }
 }
