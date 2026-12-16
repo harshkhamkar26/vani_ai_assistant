@@ -58,7 +58,7 @@ function ensureShadowRoot(): Root {
   const sr = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
   style.textContent = `${tokensCss}\n${componentsCss}\n
-    .vani-overlay { position: fixed; bottom: 24px; right: 24px; pointer-events: auto; max-width: min(560px, calc(100vw - 32px)); display: grid; gap: 10px; }
+    .vani-overlay { position: fixed; bottom: 84px; right: 24px; pointer-events: auto; max-width: min(560px, calc(100vw - 32px)); display: grid; gap: 10px; }
   `;
   sr.appendChild(style);
   const container = document.createElement('div');
@@ -87,6 +87,10 @@ function render() {
       handlers={{
         onOpenFromLauncher: () => {
           void requestTransform(state.hint?.action || state.action, state.hint?.outcome || state.outcome, state.context);
+        },
+        onQuickChip: (action: WritingAction, outcome: SayItBetterOutcome) => {
+          setState({ action, outcome });
+          void requestTransform(action, outcome, state.context);
         },
         onSelectAction: (action: WritingAction) => {
           setState({ action });

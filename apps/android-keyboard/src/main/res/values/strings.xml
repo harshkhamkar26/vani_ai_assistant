@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vani_accessibility_desc">Shows Vani rewrite pills ONLY while you open WhatsApp or Instagram chats. Never captures keystrokes passively; reads the active compose box only when you explicitly tap a Vani chip.</string>
+</resources>

@@ -30,6 +30,7 @@ export interface OverlayState {
 
 export interface OverlayHandlers {
   onOpenFromLauncher: () => void;
+  onQuickChip: (action: WritingAction, outcome: SayItBetterOutcome) => void;
   onSelectAction: (action: WritingAction) => void;
   onSelectOutcome: (outcome: SayItBetterOutcome) => void;
   onSelectContext: (context: CommunicationContext) => void;
@@ -61,21 +62,41 @@ export function OverlayApp({ state, handlers }: OverlayAppProps) {
   if (state.triggerOnly && !state.open) {
     return (
       <div className="vani-root vani-overlay" style={{ gap: '6px' }}>
-        <button
-          id="vani-float-launcher"
-          type="button"
-          className="vani-btn vani-btn--primary"
-          aria-label="Open Vani writing companion"
-          onClick={handlers.onOpenFromLauncher}
-          style={{
-            borderRadius: '9999px',
-            boxShadow: 'var(--vani-shadow-card)',
-            minHeight: '38px',
-            padding: '6px 14px',
-          }}
+        <div
+          className="vani-toolbar"
+          role="toolbar"
+          aria-label="Vani instant chat actions"
+          style={{ padding: '4px 8px', gap: '4px', boxShadow: 'var(--vani-shadow-card)' }}
         >
-          {state.hint?.label ? `Vani · ${state.hint.label}` : 'Vani · Say It Better'}
-        </button>
+          <button
+            id="vani-float-launcher"
+            type="button"
+            className="vani-btn vani-btn--primary"
+            aria-label="Open Vani writing companion"
+            onClick={handlers.onOpenFromLauncher}
+            style={{ borderRadius: '9999px', minHeight: '32px', padding: '4px 12px', fontSize: '12px' }}
+          >
+            {state.hint?.label ? `Vani · ${state.hint.label.replace(/^Suggested:\s*/i, '')}` : 'Vani'}
+          </button>
+          {(
+            [
+              ['Polite', 'say_it_better', 'more_polite'],
+              ['Softer', 'say_it_better', 'softer'],
+              ['Confident', 'say_it_better', 'more_confident'],
+              ['Reply', 'generate_reply', 'more_polite'],
+            ] as const
+          ).map(([lbl, act, out]) => (
+            <button
+              key={lbl}
+              type="button"
+              className="vani-chip"
+              onClick={() => handlers.onQuickChip(act, out)}
+              style={{ minHeight: '30px', padding: '2px 10px', fontSize: '12px' }}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
       </div>
     );
   }

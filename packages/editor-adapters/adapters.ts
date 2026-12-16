@@ -140,7 +140,14 @@ export const RichSiteAdapter: EditorAdapter = {
 };
 
 const INCOMING_SELECTORS_BY_HOST: ReadonlyArray<{ hostMatch: string; selectors: string[] }> = [
-  { hostMatch: 'web.whatsapp.com', selectors: ['.message-in .selectable-text', '[data-testid="msg-container"] .selectable-text'] },
+  {
+    hostMatch: 'web.whatsapp.com',
+    selectors: [
+      '.message-in .selectable-text',
+      '[data-testid="msg-container"] .selectable-text',
+      '[data-testid="msg-container"] span[dir="ltr"]',
+    ],
+  },
   { hostMatch: 'mail.google.com', selectors: ['.a3s.aiL', '[data-message-id] .ii'] },
   { hostMatch: 'outlook.', selectors: ['[aria-label="Message body"]', '.ReadingPaneContent'] },
   { hostMatch: 'linkedin.com', selectors: ['.msg-s-event-listitem__body', '.feed-shared-update-v2__description'] },
