@@ -31,6 +31,25 @@ export type StylePreference =
   | 'professional'
   | 'simple';
 
+export type GenerationMode =
+  | 'standard'
+  | 'gen_z'
+  | 'professional'
+  | 'simple'
+  | 'elder_friendly';
+
+export const GENERATION_MODES: ReadonlyArray<{
+  id: GenerationMode;
+  label: string;
+  description: string;
+}> = [
+  { id: 'standard', label: 'Standard', description: 'Balanced natural suggestions' },
+  { id: 'gen_z', label: 'Gen Z', description: 'Crisp, conversational, zero stiffness' },
+  { id: 'professional', label: 'Professional', description: 'Structured workplace & academic tone' },
+  { id: 'simple', label: 'Simple', description: 'Plain everyday vocabulary, short clauses' },
+  { id: 'elder_friendly', label: 'Elder Friendly', description: 'Larger touch targets & simple language' },
+];
+
 export const STYLE_PREFERENCES: ReadonlyArray<{
   id: StylePreference;
   label: string;
@@ -50,31 +69,49 @@ export type IntentVariantKey =
   | 'confident';
 
 export type CommunicationContext =
-  | 'college'
-  | 'professor'
   | 'friend'
+  | 'best_friend'
   | 'family'
-  | 'employer'
+  | 'parent'
+  | 'professor'
+  | 'university'
+  | 'college'
   | 'recruiter'
+  | 'employer'
+  | 'interviewer'
   | 'client'
+  | 'customer'
   | 'colleague'
+  | 'manager'
+  | 'professional'
   | 'social_media'
-  | 'customer_support';
+  | 'customer_support'
+  | 'formal_application'
+  | 'general';
 
 export const COMMUNICATION_CONTEXTS: ReadonlyArray<{
   id: CommunicationContext;
   label: string;
 }> = [
   { id: 'professor', label: 'Professor' },
+  { id: 'university', label: 'University' },
   { id: 'college', label: 'College' },
-  { id: 'friend', label: 'Friend' },
-  { id: 'family', label: 'Family' },
+  { id: 'manager', label: 'Manager' },
   { id: 'employer', label: 'Employer' },
   { id: 'recruiter', label: 'Recruiter' },
+  { id: 'interviewer', label: 'Interviewer' },
   { id: 'client', label: 'Client' },
+  { id: 'customer', label: 'Customer' },
   { id: 'colleague', label: 'Colleague' },
+  { id: 'professional', label: 'Professional' },
+  { id: 'formal_application', label: 'Formal Application' },
+  { id: 'friend', label: 'Friend' },
+  { id: 'best_friend', label: 'Best Friend' },
+  { id: 'family', label: 'Family' },
+  { id: 'parent', label: 'Parent' },
   { id: 'social_media', label: 'Social media' },
   { id: 'customer_support', label: 'Customer support' },
+  { id: 'general', label: 'General Conversation' },
 ];
 
 export const SAY_IT_BETTER_OUTCOMES: ReadonlyArray<{
@@ -111,6 +148,9 @@ export const SUPPORTED_LANGUAGES: ReadonlyArray<{
   { code: 'te', label: 'Telugu', nativeName: 'తెలుగు' },
   { code: 'bn', label: 'Bengali', nativeName: 'বাংলা' },
   { code: 'pa', label: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ' },
+  { code: 'kn', label: 'Kannada', nativeName: 'ಕನ್ನಡ' },
+  { code: 'ml', label: 'Malayalam', nativeName: 'മലയാളം' },
+  { code: 'ur', label: 'Urdu', nativeName: 'اردو' },
   { code: 'fr', label: 'French', nativeName: 'Français' },
   { code: 'es', label: 'Spanish', nativeName: 'Español' },
   { code: 'de', label: 'German', nativeName: 'Deutsch' },
@@ -133,6 +173,7 @@ export interface TransformRequest {
   custom_instruction?: string | null;
   incoming_message?: string | null;
   style_preference?: StylePreference;
+  generation_mode?: GenerationMode;
   variant_count?: number;
   client_platform?:
     | 'chrome_extension'
@@ -164,6 +205,34 @@ export interface TransformResponse {
   provider: string;
   model: string;
   latency_ms: number;
+  cache_hit?: boolean;
+  route_tier?: string;
+  semantic_preserved?: boolean;
+  recommended_contexts?: CommunicationContext[];
+}
+
+export interface LocalSuggestRequest {
+  text: string;
+  context?: CommunicationContext;
+  target_language?: string;
+  generation_mode?: GenerationMode;
+}
+
+export interface LocalSuggestChip {
+  label: string;
+  action: WritingAction;
+  outcome: SayItBetterOutcome;
+  target_language?: string | null;
+}
+
+export interface LocalSuggestResponse {
+  detected_language: string;
+  code_mixed: boolean;
+  recommended_contexts: CommunicationContext[];
+  quick_fix: string;
+  chips: LocalSuggestChip[];
+  complexity_tier: 'local' | 'fast' | 'strong_multilingual';
+  latency_ms: number;
 }
 
 export interface ContextLanguageRule {
@@ -179,6 +248,7 @@ export interface UserPreferences {
   preserve_mixed_language: boolean;
   theme: 'light' | 'dark' | 'system';
   tone_preference: StylePreference;
+  generation_mode?: GenerationMode;
   preferred_shortcut: string;
   style_opt_in: boolean;
   style_notes: string;

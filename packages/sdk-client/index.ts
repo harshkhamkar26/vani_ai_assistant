@@ -3,6 +3,8 @@ import type {
   AuthSession,
   BridgeWebhookRequest,
   BridgeWebhookResponse,
+  LocalSuggestRequest,
+  LocalSuggestResponse,
   SitePermission,
   TransformRequest,
   TransformResponse,
@@ -32,6 +34,8 @@ export class VaniClient {
   private readonly baseUrl: string;
   private readonly getToken?: () => string | null | Promise<string | null>;
   private readonly timeoutMs: number;
+  private readonly cache = new Map<string, { expiresAt: number; data: TransformResponse }>();
+  private activeTransformController: AbortController | null = null;
 
   constructor(options: VaniClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, '');
@@ -39,7 +43,11 @@ export class VaniClient {
     this.timeoutMs = options.timeoutMs ?? 12000;
   }
 
-  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  private async request<T>(
+    path: string,
+    init: RequestInit = {},
+    externalSignal?: AbortSignal
+  ): Promise<T> {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       throw new VaniApiError(0, {
         code: 'OFFLINE',
@@ -49,6 +57,11 @@ export class VaniClient {
     }
 
     const controller = new AbortController();
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) controller.abort();
+      else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
 
     try {
@@ -80,9 +93,11 @@ export class VaniClient {
     } catch (err) {
       if (err instanceof VaniApiError) throw err;
       if (err instanceof Error && err.name === 'AbortError') {
-        throw new VaniApiError(504, {
-          code: 'TIMEOUT',
-          user_message: 'The writing helper took too long to respond. Please try again.',
+        throw new VaniApiError(499, {
+          code: externalSignal?.aborted ? 'CANCELLED' : 'TIMEOUT',
+          user_message: externalSignal?.aborted
+            ? 'Superseded by newer typing.'
+            : 'The writing helper took too long to respond. Please try again.',
           retryable: true,
         });
       }
@@ -93,14 +108,113 @@ export class VaniClient {
       });
     } finally {
       clearTimeout(timer);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
     }
   }
 
-  transform(payload: TransformRequest): Promise<TransformResponse> {
-    return this.request<TransformResponse>('/v1/transform', {
+  private cacheKey(payload: TransformRequest): string {
+    return JSON.stringify([
+      payload.text.trim(),
+      payload.action,
+      payload.outcome || '',
+      payload.context,
+      payload.target_language || 'auto',
+      payload.generation_mode || 'standard',
+      payload.style_preference || 'balanced',
+      payload.custom_instruction || '',
+    ]);
+  }
+
+  async transform(payload: TransformRequest, opts?: { cancelPrevious?: boolean }): Promise<TransformResponse> {
+    const key = this.cacheKey(payload);
+    const cached = this.cache.get(key);
+    if (cached && cached.expiresAt > Date.now()) {
+      return { ...cached.data, cache_hit: true, latency_ms: 1 };
+    }
+
+    if (opts?.cancelPrevious !== false && this.activeTransformController) {
+      this.activeTransformController.abort();
+    }
+    const controller = new AbortController();
+    this.activeTransformController = controller;
+
+    const data = await this.request<TransformResponse>(
+      '/v1/transform',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      controller.signal
+    );
+
+    if (this.cache.size >= 64) {
+      const oldest = this.cache.keys().next().value;
+      if (oldest) this.cache.delete(oldest);
+    }
+    this.cache.set(key, { expiresAt: Date.now() + 5 * 60 * 1000, data });
+    return data;
+  }
+
+  suggestLocal(payload: LocalSuggestRequest): Promise<LocalSuggestResponse> {
+    return this.request<LocalSuggestResponse>('/v1/suggest/local', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  }
+
+  async transformStream(
+    payload: TransformRequest,
+    callbacks: {
+      onMeta?: (meta: LocalSuggestResponse) => void;
+      onChunk?: (text: string) => void;
+    }
+  ): Promise<TransformResponse> {
+    if (this.activeTransformController) this.activeTransformController.abort();
+    const controller = new AbortController();
+    this.activeTransformController = controller;
+
+    const token = this.getToken ? await this.getToken() : null;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await fetch(`${this.baseUrl}/v1/transform/stream`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    if (!res.ok || !res.body) {
+      return this.transform(payload, { cancelPrevious: false });
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let accumulated = '';
+    let finalResponse: TransformResponse | null = null;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split('\n\n');
+      buffer = blocks.pop() || '';
+      for (const block of blocks) {
+        const eventLine = block.split('\n').find((l) => l.startsWith('event: '));
+        const dataLine = block.split('\n').find((l) => l.startsWith('data: '));
+        if (!eventLine || !dataLine) continue;
+        const evName = eventLine.slice(7).trim();
+        const data = JSON.parse(dataLine.slice(6));
+        if (evName === 'meta') callbacks.onMeta?.(data as LocalSuggestResponse);
+        else if (evName === 'chunk') {
+          accumulated = accumulated ? `${accumulated} ${data.text}` : String(data.text);
+          callbacks.onChunk?.(accumulated);
+        } else if (evName === 'done') {
+          finalResponse = data as TransformResponse;
+        }
+      }
+    }
+    return finalResponse ?? this.transform(payload, { cancelPrevious: false });
   }
 
   register(email: string, password: string, displayName: string): Promise<AuthSession> {

@@ -178,5 +178,44 @@
     "preserve_mixed_language": false,
     "must_contain_any": ["hello", "કાલે"],
     "must_not_contain": ["delve"]
+  },
+  {
+    "id": "ml-16-kannada-script",
+    "category": "Kannada native script detection",
+    "input": "ನಾಳೆ ಮೀಟಿಂಗ್‌ಗೆ ಬರಲು ಸಾಧ್ಯವಿಲ್ಲ",
+    "action": "say_it_better",
+    "outcome": "more_polite",
+    "context": "manager",
+    "target_language": "en-IN",
+    "preserve_mixed_language": false,
+    "expected_detected": "kn",
+    "must_contain_any": ["ನಾಳೆ"],
+    "must_not_contain": ["delve"]
+  },
+  {
+    "id": "ml-17-malayalam-script",
+    "category": "Malayalam native script detection",
+    "input": "നാളെ മീറ്റിംഗിൽ പങ്കെടുക്കാൻ കഴിയില്ല",
+    "action": "say_it_better",
+    "outcome": "more_polite",
+    "context": "colleague",
+    "target_language": "en-IN",
+    "preserve_mixed_language": false,
+    "expected_detected": "ml",
+    "must_contain_any": ["നാളെ"],
+    "must_not_contain": ["delve"]
+  },
+  {
+    "id": "ml-18-hinglish-tabiyat-illness",
+    "category": "Hinglish code-mixed leave notice",
+    "input": "Sir kal nahi aa paunga because tabiyat thodi kharab hai",
+    "action": "say_it_better",
+    "outcome": "more_polite",
+    "context": "professor",
+    "target_language": "en-IN",
+    "preserve_mixed_language": false,
+    "expected_detected": "hi-Latn+en",
+    "must_contain_any": ["tomorrow", "unwell"],
+    "must_not_contain": ["paunga"]
   }
 ]

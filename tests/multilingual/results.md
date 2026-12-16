@@ -1,8 +1,8 @@
 # Multilingual Test Set Results (`/tests/multilingual`)
 
 - **Runner Provider:** `mock` (`vani-mock-v1`) — deterministic local verification (no live LLM API key configured in `.env`).
-- **Score:** **15 / 15** structural & invariant checks passed.
-- **Observed Latency (Mock Engine):** avg `1.3ms`, max `3ms`.
+- **Score:** **18 / 18** structural & invariant checks passed.
+- **Observed Latency (Mock Engine):** avg `1.2ms`, max `3ms`.
 
 | ID | Category | Input (truncated) | Output (truncated) | Detected | Result | Notes |
 | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -21,3 +21,6 @@
 | `ml-13-scenario3-diplomatic` | Scenario 3: Diplomatic emotion control | This Friday deadline is completely impossible and unfai… | Hi team, I want to flag our current timeline—to deliver this reli… | `en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
 | `ml-14-voice-polish` | Voice-to-Text spoken transcript cleanup | um sir uh kal assignment submit nahi kar paunga like fe… | Dear Professor, I won't be able to submit the assignment tomorrow… | `hi-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
 | `ml-15-gujarati-script` | Gujarati native script detection | કાલે મીટિંગમાં નહીં આવી શકું | Hi, could I kindly check with you on this? કાલે મીટિંગમાં નહીં આવ… | `gu` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
+| `ml-16-kannada-script` | Kannada native script detection | ನಾಳೆ ಮೀಟಿಂಗ್‌ಗೆ ಬರಲು ಸಾಧ್ಯವಿಲ್ಲ | Hi, could I kindly check with you on this? ನಾಳೆ ಮೀಟಿಂಗ್‌ಗೆ ಬರಲು ಸ… | `kn` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
+| `ml-17-malayalam-script` | Malayalam native script detection | നാളെ മീറ്റിംഗിൽ പങ്കെടുക്കാൻ കഴിയില്ല | Hi, could I kindly check with you on this? നാളെ മീറ്റിംഗിൽ പങ്കെട… | `ml` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |
+| `ml-18-hinglish-tabiyat-illness` | Hinglish code-mixed leave notice | Sir kal nahi aa paunga because tabiyat thodi kharab hai | Sir, I won't be able to attend tomorrow because I am feeling unwe… | `hi-Latn+en` | **PASS** | Passed under mock adapter; re-verify semantic nuance with live LLM key. |

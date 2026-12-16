@@ -28,6 +28,8 @@ let reactRoot: Root | null = null;
 let activeElement: HTMLElement | null = null;
 let activeAdapter: EditorAdapter | null = null;
 let siteBlocked = false;
+let typingDebounceTimer: number | null = null;
+let latestTransformRequestId = 0;
 
 let state: OverlayState = {
   open: false,
@@ -186,6 +188,7 @@ async function requestTransform(
     toast: null,
   });
 
+  const reqSeq = ++latestTransformRequestId;
   chrome.runtime.sendMessage(
     {
       type: 'RUN_TRANSFORM',
@@ -202,6 +205,7 @@ async function requestTransform(
       },
     },
     (res) => {
+      if (reqSeq !== latestTransformRequestId) return; // Discard stale responses cleanly
       if (chrome.runtime.lastError || !res?.ok) {
         setState({
           loading: false,
@@ -259,6 +263,25 @@ document.addEventListener('focusin', (e) => {
       hint: suggestActionForText(text, Boolean(incoming)),
     });
   }
+});
+
+// Zero-network 350ms debounced real-time local suggestion updates while typing
+document.addEventListener('input', (e) => {
+  if (siteBlocked) return;
+  const el = e.target as HTMLElement | null;
+  if (!el || el !== activeElement || isSensitiveField(el) || !activeAdapter) return;
+  if (typingDebounceTimer) window.clearTimeout(typingDebounceTimer);
+  typingDebounceTimer = window.setTimeout(() => {
+    if (!activeElement || !activeAdapter) return;
+    const text = activeAdapter.readText(activeElement);
+    if (text.trim().length < 6) return;
+    const incoming =
+      activeAdapter.readIncomingContext?.(activeElement) ?? readIncomingContextFromHost(location.hostname, activeElement);
+    setState({
+      context: inferContextFromHost(location.hostname, text),
+      hint: suggestActionForText(text, Boolean(incoming)),
+    });
+  }, 350);
 });
 
 document.addEventListener('mouseup', () => {

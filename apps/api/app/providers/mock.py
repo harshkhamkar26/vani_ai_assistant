@@ -1,17 +1,7 @@
 import re
+from ..engine.local_nlp import detect_language_tag
 from ..schemas import TransformRequest
 from .base import ProviderResult
-
-
-SCRIPT_RANGES: tuple[tuple[str, str], ...] = (
-    (r"[\u0A80-\u0AFF]", "gu"),
-    (r"[\u0B80-\u0BFF]", "ta"),
-    (r"[\u0C00-\u0C7F]", "te"),
-    (r"[\u0980-\u09FF]", "bn"),
-    (r"[\u0A00-\u0A7F]", "pa"),
-    (r"[\u0600-\u06FF]", "ar"),
-    (r"[\u3040-\u30FF\u4E00-\u9FFF]", "ja/zh"),
-)
 
 SHORTCUT_REPLACEMENTS: tuple[tuple[str, str], ...] = (
     (r"\bu\b", "you"),
@@ -85,31 +75,6 @@ EN_TO_HINGLISH_PHRASES: tuple[tuple[str, str], ...] = (
 )
 
 
-def detect_language_tag(text: str) -> str:
-    if re.search(r"[\u0900-\u097F]", text):
-        return "hi-Deva+en" if re.search(r"[a-zA-Z]", text) else "hi-Deva"
-    for pattern, code in SCRIPT_RANGES:
-        if re.search(pattern, text):
-            return code
-    hinglish_markers = (
-        r"\b(kal|nahi|nhi|kar|paunga|paungi|thoda|hai|hain|maine|kiya|tha|mera|meri|"
-        r"karna|chahiye|bhai|yaar|mujhe|aap|aapko|kya|kaam|kyunki|bhej|bhejo|dekh|"
-        r"batao|abhi|aaj|parso|jaldi|dikkat|maaf|kripya|sir|samajh)\b"
-    )
-    marathi_markers = r"\b(mala|ahe|udya|kasa|ahes|tumhi|shakanar|pahije|nahiye|aahe|aahet)\b"
-    if re.search(marathi_markers, text, re.I):
-        return "mr-Latn+en"
-    if re.search(hinglish_markers, text, re.I):
-        return "hi-Latn+en"
-    if re.search(r"\b(bonjour|merci|demain|besoin)\b", text, re.I):
-        return "fr"
-    if re.search(r"\b(hola|gracias|mañana|necesito)\b", text, re.I):
-        return "es"
-    if re.search(r"\b(danke|morgen|bitte|projekt)\b", text, re.I):
-        return "de"
-    return "en"
-
-
 def _clean_spacing(text: str) -> str:
     out = re.sub(r"\s+([,.?!])", r"\1", text)
     out = re.sub(r"\s{2,}", " ", out).strip()
@@ -181,27 +146,45 @@ def _context_salutation(context: str, is_hinglish: bool = False) -> str:
     if is_hinglish:
         return {
             "professor": "Sir/Ma'am, ",
+            "university": "Respected Dean/Office, ",
+            "manager": "Hi Manager, ",
             "employer": "Hi Sir/Manager, ",
+            "interviewer": "Hello, ",
+            "formal_application": "Respected Sir/Madam, ",
             "client": "Hello, ",
+            "customer": "Hello, ",
             "recruiter": "Hello, ",
             "friend": "Yaar, ",
+            "best_friend": "Bhai, ",
             "family": "",
+            "parent": "",
             "colleague": "Hey, ",
             "college": "Hello, ",
+            "professional": "Hello, ",
             "social_media": "",
             "customer_support": "Hello, ",
+            "general": "Hi, ",
         }.get(context, "Hello, ")
     return {
         "professor": "Dear Professor, ",
+        "university": "Dear University Office, ",
+        "manager": "Hi, ",
         "employer": "Hi, ",
+        "interviewer": "Hello, ",
+        "formal_application": "Dear Hiring Committee, ",
         "client": "Hello, ",
+        "customer": "Hello, ",
         "recruiter": "Hello, ",
         "friend": "Hey ",
+        "best_friend": "Hey ",
         "family": "",
+        "parent": "",
         "colleague": "Hi, ",
         "college": "Hello, ",
+        "professional": "Hello, ",
         "social_media": "",
         "customer_support": "Hello, ",
+        "general": "Hi, ",
     }.get(context, "Hello, ")
 
 
@@ -430,6 +413,21 @@ class MockAdapter:
                     "shorter": "won't make tomorrow's assignment deadline, still unwell",
                     "warmer": "hey yaar, had a bad fever so assignment kal nahi ho payega, hope your work is sorted!",
                 }.get(outcome, "hey won't be able to submit the assignment tomorrow, still got some work pending and had a fever")
+
+        if ("details fast" in t or ("details" in t and "send" in t)) and not re.search(r"\d", t):
+            if req.context in ("friend", "best_friend") or outcome == "warmer":
+                return "Hey, could you send me the details when you get a chance?"
+            if outcome in ("firmer", "more_assertive"):
+                return "Please send me the details as soon as possible."
+            if outcome == "softer":
+                return "Would you mind sharing the details when convenient?"
+            return "Could you please share the details at your earliest convenience?"
+
+        if "tabiyat" in t and "kal" in t:
+            return {
+                "shorter": "Sir, won't be able to attend tomorrow as I am unwell.",
+                "softer": "Sir, I'm feeling a bit unwell today—would it be alright if I took tomorrow off to recover?",
+            }.get(outcome, "Sir, I won't be able to attend tomorrow because I am feeling unwell. Thank you for understanding.")
 
         if "kal nahi aa paunga" in t:
             return {

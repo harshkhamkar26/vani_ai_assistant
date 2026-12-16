@@ -74,7 +74,7 @@ export function OverlayApp({ state, handlers }: OverlayAppProps) {
             padding: '6px 14px',
           }}
         >
-          Vani · Say It Better
+          {state.hint?.label ? `Vani · ${state.hint.label}` : 'Vani · Say It Better'}
         </button>
       </div>
     );

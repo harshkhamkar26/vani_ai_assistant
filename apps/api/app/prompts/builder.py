@@ -4,37 +4,34 @@ from ..schemas import TransformRequest
 CONTEXT_PRAGMATICS: dict[str, str] = {
     "professor": (
         "Audience: University professor or academic advisor. Use respectful opening ('Dear Professor,' or 'Hi Professor,'), "
-        "polite indirect modal requests ('Could I please...', 'Would it be possible...'), clear course/work context, and zero robotic clichés. "
-        "Avoid archaic 'Respected Sir' unless user explicitly requests Indian traditional salutations."
+        "polite indirect modal requests ('Could I please...', 'Would it be possible...'), clear course/work context, and zero robotic clichés."
     ),
-    "college": (
-        "Audience: College administration, placement cell, or campus peers. Clear, courteous, concise, no slang."
-    ),
-    "friend": (
-        "Audience: Close friend. Natural, warm, conversational. Avoid stiff corporate openings or passive-aggressive trailing periods "
-        "on short single-line chat replies. Preserve emojis and casual warmth."
-    ),
-    "family": (
-        "Audience: Family member or elder relative. Warm, affectionate, culturally respectful, easy to read."
-    ),
-    "employer": (
-        "Audience: Direct manager or employer. Accountable, concise, solution-oriented, respectful without sounding submissive."
-    ),
-    "recruiter": (
-        "Audience: Recruiter or hiring manager. Polite, confident, respectful of their time, clear call to action, no desperation."
-    ),
-    "client": (
-        "Audience: External client. Professional, reassuring, clear about boundaries/timelines, collaborative."
-    ),
-    "colleague": (
-        "Audience: Teammate or coworker. Friendly, crisp, collaborative, low-ceremony."
-    ),
-    "social_media": (
-        "Audience: Public social post or reply (X, LinkedIn, Threads). Punchy, authentic human voice, zero AI buzzwords."
-    ),
-    "customer_support": (
-        "Audience: Customer or support team. Clear, calm, empathetic, focused on resolution."
-    ),
+    "university": "Audience: University office, dean, or registrar. Formal, clear, accurate dates and student context.",
+    "college": "Audience: College administration, placement cell, or campus peers. Clear, courteous, concise, no slang.",
+    "friend": "Audience: Close friend. Natural, warm, conversational. Avoid stiff corporate openings or passive-aggressive periods.",
+    "best_friend": "Audience: Best friend. Super relaxed, authentic, warm, effortless everyday speech without stiff formatting.",
+    "family": "Audience: Family member or elder relative. Warm, affectionate, culturally respectful, easy to read.",
+    "parent": "Audience: Mom, Dad, or guardian. Respectful, affectionate, reassuring, clear and simple wording.",
+    "employer": "Audience: Direct employer. Accountable, concise, solution-oriented, respectful without sounding submissive.",
+    "manager": "Audience: Reporting manager. Proactive, clear on timeline/blockers, collaborative and respectful.",
+    "interviewer": "Audience: Job or internship interviewer. Polished, thankful, poised, concise.",
+    "recruiter": "Audience: Recruiter or hiring manager. Polite, confident, respectful of time, clear next step.",
+    "client": "Audience: External client. Professional, reassuring, clear about boundaries/timelines, collaborative.",
+    "customer": "Audience: External customer. Clear, helpful, patient, solution-first.",
+    "colleague": "Audience: Teammate or coworker. Friendly, crisp, collaborative, low-ceremony.",
+    "professional": "Audience: Formal business/executive communication. Structured, clear, diplomatic, zero filler.",
+    "formal_application": "Audience: Official scholarship/leave/visa/job application. Formal structure, clear request, respectful close.",
+    "social_media": "Audience: Public social post or reply (X, LinkedIn, Threads). Punchy, authentic human voice, zero AI buzzwords.",
+    "customer_support": "Audience: Customer or support team. Clear, calm, empathetic, focused on resolution.",
+    "general": "Audience: Everyday general recipient. Natural, clear, polite, adaptable tone.",
+}
+
+GENERATION_MODE_RULES: dict[str, str] = {
+    "standard": "Balanced clarity and natural tone.",
+    "gen_z": "Gen Z conversational mode: natural, brief, crisp, zero stiff bureaucracy; do not force cringe slang.",
+    "professional": "Workplace/academic precision: clear structure, polished vocabulary.",
+    "simple": "Plain simple English/Hinglish: short words, short sentences, zero jargon.",
+    "elder_friendly": "Elder-friendly accessibility: extra clear, warm, easy-to-read everyday words with zero technical jargon.",
 }
 
 OUTCOME_RULES: dict[str, str] = {
@@ -77,6 +74,7 @@ def build_prompts(req: TransformRequest) -> tuple[str, str]:
     ctx_guide = CONTEXT_PRAGMATICS.get(req.context, CONTEXT_PRAGMATICS["colleague"])
     outcome_guide = OUTCOME_RULES.get(req.outcome or "more_polite", OUTCOME_RULES["more_polite"])
     style_guide = STYLE_RULES.get(req.style_preference, STYLE_RULES["balanced"])
+    gen_guide = GENERATION_MODE_RULES.get(req.generation_mode, GENERATION_MODE_RULES["standard"])
     voice_note = (
         "Input is a raw spoken transcript—remove hesitations ('um', 'uh', repeated false starts), "
         "add natural punctuation, and shape into clear written prose without changing meaning.\n"
@@ -103,6 +101,7 @@ def build_prompts(req: TransformRequest) -> tuple[str, str]:
         "- Preserve the speaker's emotion and politeness polarity (respectful stays respectful; firm stays firm without turning rude).\n"
         f"- User thinking language: {req.thinking_language}; regional variety: {req.regional_variety}.\n"
         f"- Personal writing style preference: {style_guide}\n"
+        f"- Accessibility / Generational preset: {gen_guide}\n"
         f"- Preserve mixed-language style when appropriate: {req.preserve_mixed_language}.\n"
         f"{hinglish_output_rule}\n"
         f"COMMUNICATION CONTEXT:\n{ctx_guide}\n\n"

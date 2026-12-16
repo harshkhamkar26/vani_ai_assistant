@@ -343,3 +343,17 @@
     animation: none;
   }
 }
+
+.vani-elder .vani-btn,
+.vani-elder .vani-chip {
+  min-height: 48px;
+  padding: 10px 18px;
+  font-size: 16px;
+}
+.vani-elder textarea,
+.vani-elder select,
+.vani-elder input {
+  font-size: 17px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}

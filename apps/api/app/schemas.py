@@ -37,17 +37,34 @@ StylePreference = Literal[
     "simple",
 ]
 
+GenerationMode = Literal[
+    "standard",
+    "gen_z",
+    "professional",
+    "simple",
+    "elder_friendly",
+]
+
 CommunicationContext = Literal[
-    "college",
-    "professor",
     "friend",
+    "best_friend",
     "family",
-    "employer",
+    "parent",
+    "professor",
+    "university",
+    "college",
     "recruiter",
+    "employer",
+    "interviewer",
     "client",
+    "customer",
     "colleague",
+    "manager",
+    "professional",
     "social_media",
     "customer_support",
+    "formal_application",
+    "general",
 ]
 
 
@@ -63,6 +80,7 @@ class TransformRequest(BaseModel):
     custom_instruction: Optional[str] = Field(default=None, max_length=500)
     incoming_message: Optional[str] = Field(default=None, max_length=4000)
     style_preference: StylePreference = "balanced"
+    generation_mode: GenerationMode = "standard"
     variant_count: int = Field(default=5, ge=1, le=5)
     client_platform: str = "chrome_extension"
 
@@ -85,6 +103,34 @@ class TransformResponse(BaseModel):
     provider: str
     model: str
     latency_ms: int
+    cache_hit: bool = False
+    route_tier: str = "fast"
+    semantic_preserved: bool = True
+    recommended_contexts: list[CommunicationContext] = Field(default_factory=list)
+
+
+class LocalSuggestRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2000)
+    context: Optional[CommunicationContext] = None
+    target_language: str = "auto"
+    generation_mode: GenerationMode = "standard"
+
+
+class LocalSuggestChip(BaseModel):
+    label: str
+    action: WritingAction
+    outcome: SayItBetterOutcome
+    target_language: Optional[str] = None
+
+
+class LocalSuggestResponse(BaseModel):
+    detected_language: str
+    code_mixed: bool
+    recommended_contexts: list[CommunicationContext]
+    quick_fix: str
+    chips: list[LocalSuggestChip]
+    complexity_tier: Literal["local", "fast", "strong_multilingual"]
+    latency_ms: float
 
 
 class ContextLanguageRule(BaseModel):
@@ -100,6 +146,7 @@ class UserPreferences(BaseModel):
     preserve_mixed_language: bool = True
     theme: Literal["light", "dark", "system"] = "light"
     tone_preference: StylePreference = "balanced"
+    generation_mode: GenerationMode = "standard"
     preferred_shortcut: str = "Alt+Shift+Space"
     style_opt_in: bool = False
     style_notes: str = ""

@@ -1,3 +1,5 @@
+import asyncio
+import json
 import sqlite3
 import time
 import uuid
@@ -5,6 +7,7 @@ from typing import Optional
 from urllib.parse import quote
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from .auth import (
     create_access_token,
     get_optional_user_id,
@@ -14,6 +17,12 @@ from .auth import (
 )
 from .config import Settings, get_settings
 from .db.repository import Repository
+from .engine import (
+    ModelRouter,
+    TransformCache,
+    build_local_suggestions,
+    verify_semantic_preservation,
+)
 from .prompts.builder import build_prompts, strip_ai_cliches
 from .providers.base import AIProviderAdapter, ProviderError
 from .providers.factory import create_provider
@@ -26,6 +35,8 @@ from .schemas import (
     BridgeWebhookRequest,
     BridgeWebhookResponse,
     CommunicationContext,
+    LocalSuggestRequest,
+    LocalSuggestResponse,
     LoginRequest,
     RegisterRequest,
     SitePermission,
@@ -87,11 +98,16 @@ def create_app(
     repo = Repository(cfg.database_url)
     limiter = SlidingWindowRateLimiter(max_per_minute=cfg.rate_limit_per_minute)
     provider = provider_override or create_provider(cfg)
+    cache = TransformCache()
+    router = ModelRouter(cfg, primary_override=provider_override)
+    metrics_state = {"local_suggest_count": 0, "transform_count": 0}
 
-    app = FastAPI(title="Vani Multilingual AI Companion API", version="0.1.0")
+    app = FastAPI(title="Vani Multilingual AI Companion API", version="0.2.0")
     app.state.repo = repo
     app.state.limiter = limiter
     app.state.provider = provider
+    app.state.cache = cache
+    app.state.router = router
     app.state.settings = cfg
 
     app.add_middleware(
@@ -166,22 +182,44 @@ def create_app(
             )
 
         t0 = time.perf_counter()
-        system_prompt, user_prompt = build_prompts(body)
-        try:
-            result = await app.state.provider.transform(body, system_prompt, user_prompt)
-        except ProviderError as exc:
-            raise HTTPException(
-                status_code=exc.status_code,
-                detail={"code": exc.code, "user_message": exc.user_message, "retryable": exc.retryable},
-            ) from exc
+        metrics_state["transform_count"] += 1
+        route_tier = router.classify_tier(body)
+        active_provider = router.select_provider(route_tier)
+        cache_key = cache.build_key(body, active_provider.name)
+        cached_payload = cache.get(cache_key)
+        cache_hit = cached_payload is not None
 
-        payload = result.payload
+        if cached_payload is None:
+            system_prompt, user_prompt = build_prompts(body)
+            try:
+                result = await active_provider.transform(body, system_prompt, user_prompt)
+            except ProviderError as exc:
+                raise HTTPException(
+                    status_code=exc.status_code,
+                    detail={"code": exc.code, "user_message": exc.user_message, "retryable": exc.retryable},
+                ) from exc
+            payload = dict(result.payload)
+            payload["_provider"] = result.provider
+            payload["_model"] = result.model
+            cache.set(cache_key, payload)
+        else:
+            payload = cached_payload
+
         primary_raw = payload["primary"]
+        primary_text = strip_ai_cliches(str(primary_raw.get("text", "")))
+        semantic_ok, missing_facts = verify_semantic_preservation(body.text, primary_text, body.action)
+        reassurance = primary_raw.get("reassurance_note")
+        if not semantic_ok and missing_facts:
+            reassurance = (
+                f"{reassurance + ' ' if reassurance else ''}"
+                f"(Check original details retained: {', '.join(missing_facts)})"
+            )
+
         primary = TransformOption(
             label=str(primary_raw.get("label", "Suggested")),
             variant_key=primary_raw.get("variant_key"),
-            text=strip_ai_cliches(str(primary_raw.get("text", ""))),
-            reassurance_note=primary_raw.get("reassurance_note"),
+            text=primary_text,
+            reassurance_note=reassurance,
         )
         alternatives = [
             TransformOption(
@@ -192,6 +230,14 @@ def create_app(
             for alt in payload.get("alternatives", [])
         ]
 
+        local_meta = build_local_suggestions(
+            LocalSuggestRequest(
+                text=body.text,
+                context=body.context,
+                target_language=body.target_language,
+                generation_mode=body.generation_mode,
+            )
+        )
         elapsed_ms = max(1, int((time.perf_counter() - t0) * 1000))
         return TransformResponse(
             request_id=f"req_{uuid.uuid4().hex[:12]}",
@@ -201,10 +247,19 @@ def create_app(
             primary=primary,
             alternatives=alternatives,
             explanation=payload.get("explanation"),
-            provider=result.provider,
-            model=result.model,
+            provider=str(payload.get("_provider", active_provider.name)),
+            model=str(payload.get("_model", active_provider.model)),
             latency_ms=elapsed_ms,
+            cache_hit=cache_hit,
+            route_tier=route_tier,
+            semantic_preserved=semantic_ok,
+            recommended_contexts=local_meta.recommended_contexts,
         )
+
+    @app.post("/v1/suggest/local", response_model=LocalSuggestResponse)
+    async def suggest_local(body: LocalSuggestRequest) -> LocalSuggestResponse:
+        metrics_state["local_suggest_count"] += 1
+        return build_local_suggestions(body)
 
     @app.post("/v1/transform", response_model=TransformResponse)
     async def transform_text(
@@ -213,6 +268,44 @@ def create_app(
         user_id: Optional[str] = Depends(get_optional_user_id),
     ) -> TransformResponse:
         return await _run_transform_pipeline(body, request, user_id)
+
+    @app.post("/v1/transform/stream")
+    async def transform_stream(
+        body: TransformRequest,
+        request: Request,
+        user_id: Optional[str] = Depends(get_optional_user_id),
+    ) -> StreamingResponse:
+        local_meta = build_local_suggestions(
+            LocalSuggestRequest(
+                text=body.text,
+                context=body.context,
+                target_language=body.target_language,
+                generation_mode=body.generation_mode,
+            )
+        )
+        res = await _run_transform_pipeline(body, request, user_id)
+
+        async def event_gen():
+            yield f"event: meta\ndata: {json.dumps(local_meta.model_dump())}\n\n"
+            words = res.primary.text.split(" ")
+            buf: list[str] = []
+            for idx, word in enumerate(words):
+                buf.append(word)
+                if len(buf) >= 3 or idx == len(words) - 1:
+                    yield f"event: chunk\ndata: {json.dumps({'text': ' '.join(buf)})}\n\n"
+                    buf = []
+                    await asyncio.sleep(0)
+            yield f"event: done\ndata: {json.dumps(res.model_dump())}\n\n"
+
+        return StreamingResponse(event_gen(), media_type="text/event-stream")
+
+    @app.get("/v1/metrics")
+    async def get_metrics() -> dict:
+        return {
+            "provider": app.state.provider.name,
+            "cache": cache.stats(),
+            "requests": metrics_state,
+        }
 
     @app.get("/v1/bridge/channels")
     async def list_bridge_channels() -> dict:

@@ -281,3 +281,64 @@ def test_hinglish_and_arbitrary_outcomes_truly_differentiate():
     assert create_provider(Settings(ai_provider="auto", **{**base_clear, "ollama_base_url": "http://127.0.0.1:11434"})).name == "ollama"
 
 
+def test_local_suggest_cache_stream_guardrails_and_modes():
+    client = make_test_client(daily_limit=100)
+
+    # 1. Local fast suggestion & context recommendation (<50ms, 20 languages + Urdu/Kannada)
+    loc = client.post(
+        "/v1/suggest/local",
+        json={"text": "i need leave tomorrow because i have some work"},
+    )
+    assert loc.status_code == 200
+    ld = loc.json()
+    assert ld["detected_language"] == "en"
+    assert "manager" in ld["recommended_contexts"]
+    assert ld["latency_ms"] < 50
+
+    kn_loc = client.post("/v1/suggest/local", json={"text": "ನಾಳೆ ಮೀಟಿಂಗ್ ಇದೆ"})
+    assert kn_loc.json()["detected_language"] == "kn"
+    ur_loc = client.post("/v1/suggest/local", json={"text": "کل میٹنگ میں نہیں آ سکوں گا"})
+    assert ur_loc.json()["detected_language"] == "ur"
+
+    # 2. LRU Cache miss -> hit + expanded contexts + generational modes
+    payload = {
+        "text": "send me the details fast by 4 PM",
+        "action": "say_it_better",
+        "outcome": "more_polite",
+        "context": "manager",
+        "generation_mode": "elder_friendly",
+    }
+    first = client.post("/v1/transform", json=payload)
+    assert first.status_code == 200
+    assert first.json()["cache_hit"] is False
+    assert first.json()["semantic_preserved"] is True
+
+    second = client.post("/v1/transform", json=payload)
+    assert second.status_code == 200
+    assert second.json()["cache_hit"] is True
+
+    # 3. SSE Stream endpoint emits meta, chunk, and done events
+    with client.stream(
+        "POST",
+        "/v1/transform/stream",
+        json={"text": "send me the details fast", "outcome": "softer", "context": "client"},
+    ) as stream_res:
+        assert stream_res.status_code == 200
+        body = "".join(stream_res.iter_text())
+        assert "event: meta" in body
+        assert "event: chunk" in body
+        assert "event: done" in body
+
+    # 4. Semantic preservation guardrail catches dropped numeric facts
+    from app.engine.guardrails import verify_semantic_preservation
+    ok, missing = verify_semantic_preservation("Meet at 4 PM for 2500 Rs.", "Let us meet tomorrow afternoon.", "say_it_better")
+    assert ok is False
+    assert "4" in missing and "2500" in missing
+
+    # 5. Metrics endpoint reports live cache hits
+    metrics = client.get("/v1/metrics").json()
+    assert metrics["cache"]["hits"] >= 1
+    assert metrics["requests"]["local_suggest_count"] >= 3
+
+
+

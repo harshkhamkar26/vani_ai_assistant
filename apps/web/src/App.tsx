@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   COMMUNICATION_CONTEXTS,
+  GENERATION_MODES,
   SAY_IT_BETTER_OUTCOMES,
   STYLE_PREFERENCES,
   SUPPORTED_LANGUAGES,
   type AuthSession,
   type CommunicationContext,
+  type GenerationMode,
+  type LocalSuggestResponse,
   type SayItBetterOutcome,
   type SitePermission,
   type StylePreference,
@@ -91,8 +94,11 @@ export default function App() {
   const [outcome, setOutcome] = useState<SayItBetterOutcome>('more_polite');
   const [context, setContext] = useState<CommunicationContext>('professor');
   const [targetLang, setTargetLang] = useState('auto');
+  const [generationMode, setGenerationMode] = useState<GenerationMode>('standard');
   const [customNote, setCustomNote] = useState('');
   const [loading, setLoading] = useState(false);
+  const [streamPreview, setStreamPreview] = useState<string>('');
+  const [localSuggest, setLocalSuggest] = useState<LocalSuggestResponse | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [result, setResult] = useState<TransformResponse | null>(null);
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
@@ -173,6 +179,26 @@ export default function App() {
       .catch(() => setEngineInfo('API unreachable'));
   }, []);
 
+  useEffect(() => {
+    const trimmed = draft.trim();
+    if (trimmed.length < 6) {
+      setLocalSuggest(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      client
+        .suggestLocal({
+          text: trimmed,
+          context,
+          target_language: targetLang === 'auto' ? prefs.default_output_language : targetLang,
+          generation_mode: generationMode,
+        })
+        .then(setLocalSuggest)
+        .catch(() => {});
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [client, draft, context, targetLang, generationMode, prefs.default_output_language]);
+
   async function runTransform(
     overrideAction?: WritingAction,
     overrideOutcome?: SayItBetterOutcome,
@@ -181,30 +207,40 @@ export default function App() {
     const sourceText = (overrideText ?? draft).trim();
     if (!sourceText) return;
     setLoading(true);
+    setStreamPreview('');
     setApiError(null);
     setStatusBanner(null);
     const activeAction = overrideAction ?? action;
     const activeOutcome = overrideOutcome ?? outcome;
     try {
-      const response = await client.transform({
-        text: sourceText,
-        action: activeAction,
-        outcome: activeOutcome,
-        context,
-        target_language: targetLang === 'auto' ? prefs.default_output_language : targetLang,
-        thinking_language: prefs.thinking_language,
-        regional_variety: prefs.regional_variety,
-        preserve_mixed_language: prefs.preserve_mixed_language,
-        style_preference: prefs.tone_preference,
-        custom_instruction: customNote.trim() || null,
-        variant_count: 5,
-        client_platform: 'web_dashboard',
-      });
+      const response = await client.transformStream(
+        {
+          text: sourceText,
+          action: activeAction,
+          outcome: activeOutcome,
+          context,
+          target_language: targetLang === 'auto' ? prefs.default_output_language : targetLang,
+          thinking_language: prefs.thinking_language,
+          regional_variety: prefs.regional_variety,
+          preserve_mixed_language: prefs.preserve_mixed_language,
+          style_preference: prefs.tone_preference,
+          generation_mode: generationMode,
+          custom_instruction: customNote.trim() || null,
+          variant_count: 5,
+          client_platform: 'web_dashboard',
+        },
+        {
+          onMeta: setLocalSuggest,
+          onChunk: (partial) => setStreamPreview(partial),
+        }
+      );
       setResult(response);
       setSelectedVariantIdx(0);
     } catch (err) {
+      if (err instanceof VaniApiError && err.code === 'CANCELLED') return;
       setApiError(err instanceof VaniApiError ? err.message : 'Unable to reach writing service.');
     } finally {
+      setStreamPreview('');
       setLoading(false);
     }
   }
@@ -385,7 +421,10 @@ export default function App() {
   }
 
   return (
-    <ClickSpark sparkColor={theme === 'dark' ? '#EE7B5A' : '#B34222'} className="vani-root min-h-screen bg-vani-canvas text-vani-ink">
+    <ClickSpark
+      sparkColor={theme === 'dark' ? '#EE7B5A' : '#B34222'}
+      className={`vani-root min-h-screen bg-vani-canvas text-vani-ink ${generationMode === 'elder_friendly' ? 'vani-elder' : ''}`}
+    >
       <header className="sticky top-0 z-30 border-b border-[var(--vani-border)] bg-[var(--vani-bg-surface)] px-6 py-3">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4">
           <div className="flex items-baseline gap-3">
@@ -464,7 +503,7 @@ export default function App() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <label htmlFor="target-lang" className="text-sm font-semibold text-vani-inkSoft">
-                    Output language:
+                    Output:
                   </label>
                   <select
                     id="target-lang"
@@ -479,7 +518,44 @@ export default function App() {
                     ))}
                   </select>
                 </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="gen-mode" className="text-sm font-semibold text-vani-inkSoft">
+                    Mode:
+                  </label>
+                  <select
+                    id="gen-mode"
+                    value={generationMode}
+                    onChange={(e) => setGenerationMode(e.target.value as GenerationMode)}
+                    className="rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-1.5 text-sm font-medium text-vani-ink"
+                  >
+                    {GENERATION_MODES.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
+
+              {localSuggest && (
+                <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-vani-inkSoft">
+                  <span className="font-semibold text-vani-sage">
+                    Live Detect: {localSuggest.detected_language} ({localSuggest.latency_ms}ms) · Route: {localSuggest.complexity_tier}
+                  </span>
+                  {localSuggest.recommended_contexts.slice(0, 3).map((recCtx) => (
+                    <button
+                      key={recCtx}
+                      type="button"
+                      onClick={() => setContext(recCtx)}
+                      className={`vani-chip ${context === recCtx ? 'is-active' : ''}`}
+                      style={{ minHeight: '26px', padding: '2px 10px', fontSize: '11px' }}
+                    >
+                      Try: {recCtx.replace('_', ' ')}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <label htmlFor="studio-draft" className="sr-only">
                 Your message draft
@@ -663,11 +739,17 @@ export default function App() {
             {loading && (
               <div className="vani-card" aria-busy="true" aria-live="polite">
                 <div className="vani-card-header">
-                  <span className="vani-card-kicker">Refining your words…</span>
+                  <span className="vani-card-kicker">{streamPreview ? 'Streaming suggestion…' : 'Refining your words…'}</span>
                 </div>
                 <div className="vani-card-body">
-                  <div className="vani-skeleton w-11/12" />
-                  <div className="vani-skeleton w-3/4" />
+                  {streamPreview ? (
+                    <div className="vani-suggested-text">{streamPreview}</div>
+                  ) : (
+                    <>
+                      <div className="vani-skeleton w-11/12" />
+                      <div className="vani-skeleton w-3/4" />
+                    </>
+                  )}
                 </div>
               </div>
             )}
@@ -679,7 +761,9 @@ export default function App() {
                     Detected: {result.detected_language} → {result.target_language} · {result.context}
                   </span>
                   <span className="text-xs text-vani-inkMuted">
-                    {result.provider} · {result.latency_ms}ms
+                    {result.provider} · {result.route_tier || 'fast'} · {result.latency_ms}ms
+                    {result.cache_hit ? ' · cache hit' : ''}
+                    {result.semantic_preserved === false ? ' · review numbers/facts' : ''}
                   </span>
                 </div>
 
