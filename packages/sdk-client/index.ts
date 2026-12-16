@@ -6,6 +6,8 @@ import type {
   LocalSuggestRequest,
   LocalSuggestResponse,
   SitePermission,
+  SummarizeRequest,
+  SummarizeResponse,
   TransformRequest,
   TransformResponse,
   UserPreferences,
@@ -265,6 +267,13 @@ export class VaniClient {
 
   bridgeReply(payload: BridgeWebhookRequest): Promise<BridgeWebhookResponse> {
     return this.request<BridgeWebhookResponse>(`/v1/bridge/webhook/${payload.channel}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  summarize(payload: SummarizeRequest): Promise<SummarizeResponse> {
+    return this.request<SummarizeResponse>('/v1/summarize', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

@@ -2,7 +2,7 @@
 
 - **Runner Provider:** `mock` (`vani-mock-v1`) — deterministic local verification (no live LLM API key configured in `.env`).
 - **Score:** **18 / 18** structural & invariant checks passed.
-- **Observed Latency (Mock Engine):** avg `1.5ms`, max `4ms`.
+- **Observed Latency (Mock Engine):** avg `1.3ms`, max `4ms`.
 
 | ID | Category | Input (truncated) | Output (truncated) | Detected | Result | Notes |
 | :--- | :--- | :--- | :--- | :--- | :---: | :--- |

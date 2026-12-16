@@ -21,6 +21,7 @@ from .engine import (
     ModelRouter,
     TransformCache,
     build_local_suggestions,
+    summarize_conversation,
     verify_semantic_preservation,
 )
 from .prompts.builder import build_prompts, strip_ai_cliches
@@ -41,6 +42,8 @@ from .schemas import (
     RegisterRequest,
     SitePermission,
     SitePermissionRequest,
+    SummarizeRequest,
+    SummarizeResponse,
     TransformOption,
     TransformRequest,
     TransformResponse,
@@ -260,6 +263,10 @@ def create_app(
     async def suggest_local(body: LocalSuggestRequest) -> LocalSuggestResponse:
         metrics_state["local_suggest_count"] += 1
         return build_local_suggestions(body)
+
+    @app.post("/v1/summarize", response_model=SummarizeResponse)
+    async def summarize_thread(body: SummarizeRequest) -> SummarizeResponse:
+        return summarize_conversation(body)
 
     @app.post("/v1/transform", response_model=TransformResponse)
     async def transform_text(

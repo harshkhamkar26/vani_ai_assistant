@@ -233,6 +233,23 @@ export interface LocalSuggestResponse {
   chips: LocalSuggestChip[];
   complexity_tier: 'local' | 'fast' | 'strong_multilingual';
   latency_ms: number;
+  clarity_score?: number;
+  tone_signals?: string[];
+  friction_warning?: string | null;
+}
+
+export interface SummarizeRequest {
+  text: string;
+  context?: CommunicationContext;
+  target_language?: string;
+}
+
+export interface SummarizeResponse {
+  summary: string;
+  action_items: string[];
+  detected_language: string;
+  suggested_reply: string;
+  latency_ms: number;
 }
 
 export interface ContextLanguageRule {

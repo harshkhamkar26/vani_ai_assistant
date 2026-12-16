@@ -27,6 +27,8 @@ import { SocialBridgeView } from './components/SocialBridgeView';
 import { DesignSystemReactView } from './components/DesignSystemReactView';
 import { MobileWhatsAppCompanion } from './components/MobileWhatsAppCompanion';
 import { LiveDemoPhoneApp } from './components/LiveDemoPhoneApp';
+import { ProductShowcaseView, type ShowcaseScenarioLaunch } from './components/ProductShowcaseView';
+import { OnboardingAuthExperience } from './components/OnboardingAuthExperience';
 
 const API_URL = import.meta.env.VITE_API_BASE_URL || '';
 const TOKEN_KEY = 'vani_auth_token';
@@ -50,7 +52,7 @@ const DEFAULT_PREFS: UserPreferences = {
   ],
 };
 
-type TabKey = 'demo' | 'studio' | 'mobile' | 'bridge' | 'languages' | 'privacy' | 'design' | 'account';
+type TabKey = 'overview' | 'demo' | 'studio' | 'mobile' | 'bridge' | 'languages' | 'privacy' | 'design' | 'account';
 
 interface SpeechRecInstance {
   lang: string;
@@ -73,8 +75,11 @@ export default function App() {
   const initialTabParam = urlParams.get('tab') as TabKey | null;
 
   const [tab, setTab] = useState<TabKey>(
-    initialModeMobile ? 'mobile' : initialTabParam && initialTabParam !== 'demo' ? initialTabParam : 'demo'
+    initialModeMobile ? 'mobile' : initialTabParam ? initialTabParam : 'overview'
   );
+  const [activePerks, setActivePerks] = useState<string[]>(['Diplomatic']);
+  const [intensity, setIntensity] = useState<number>(65);
+  const [launchedScenario, setLaunchedScenario] = useState<ShowcaseScenarioLaunch | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [sessionUser, setSessionUser] = useState<AuthSession['user'] | null>(null);
@@ -128,12 +133,7 @@ export default function App() {
   const [newDomain, setNewDomain] = useState('');
   const [prefsMsg, setPrefsMsg] = useState<string | null>(null);
 
-  // Auth form state
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [authError, setAuthError] = useState<string | null>(null);
+  // Auth state handled inside OnboardingAuthExperience
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -216,6 +216,12 @@ export default function App() {
     setStatusBanner(null);
     const activeAction = overrideAction ?? action;
     const activeOutcome = overrideOutcome ?? outcome;
+    const perkParts: string[] = [];
+    if (customNote.trim()) perkParts.push(customNote.trim());
+    if (activePerks.length > 0) perkParts.push(`Active perks: ${activePerks.join(', ')}`);
+    if (intensity <= 33) perkParts.push('Light grammar polish only');
+    else if (intensity >= 75) perkParts.push('Executive clarity polish');
+
     try {
       const response = await client.transformStream(
         {
@@ -229,7 +235,7 @@ export default function App() {
           preserve_mixed_language: prefs.preserve_mixed_language,
           style_preference: prefs.tone_preference,
           generation_mode: generationMode,
-          custom_instruction: customNote.trim() || null,
+          custom_instruction: perkParts.join('. ') || null,
           variant_count: 5,
           client_platform: 'web_dashboard',
         },
@@ -396,21 +402,18 @@ export default function App() {
     }
   }
 
-  async function handleAuthSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setAuthError(null);
-    try {
-      const session =
-        authMode === 'register'
-          ? await client.register(email, password, displayName)
-          : await client.login(email, password);
-      localStorage.setItem(TOKEN_KEY, session.access_token);
-      setToken(session.access_token);
-      setSessionUser(session.user);
-      setTab('languages');
-    } catch (err) {
-      setAuthError(err instanceof VaniApiError ? err.message : 'Authentication failed.');
+  function handleTogglePerk(perk: string) {
+    setActivePerks((prev) =>
+      prev.includes(perk) ? prev.filter((p) => p !== perk) : [...prev, perk]
+    );
+  }
+
+  function handleLaunchScenario(scenario?: ShowcaseScenarioLaunch) {
+    if (scenario) {
+      setLaunchedScenario(scenario);
+      if (scenario.generationMode) setGenerationMode(scenario.generationMode);
     }
+    setTab('demo');
   }
 
   async function handleDeleteAllData() {
@@ -441,6 +444,7 @@ export default function App() {
           <nav className="flex flex-wrap gap-1.5" aria-label="Dashboard sections">
             {(
               [
+                ['overview', 'Experience'],
                 ['demo', 'Live Demo App'],
                 ['studio', 'Writing Studio'],
                 ['mobile', 'Phone & WhatsApp'],
@@ -448,7 +452,7 @@ export default function App() {
                 ['languages', 'Languages & Voice'],
                 ['privacy', 'Privacy & Sites'],
                 ['design', 'Design & UI'],
-                ['account', token ? 'Account' : 'Sign In'],
+                ['account', token ? 'Account' : '3D Sign In'],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -474,8 +478,32 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-5xl px-6 py-8">
+        {tab === 'overview' && (
+          <ProductShowcaseView
+            client={client}
+            engineInfo={engineInfo}
+            activePerks={activePerks}
+            intensity={intensity}
+            generationMode={generationMode}
+            onTogglePerk={handleTogglePerk}
+            onChangeIntensity={setIntensity}
+            onChangeGenerationMode={setGenerationMode}
+            onLaunchDemo={handleLaunchScenario}
+            onOpenOnboarding={() => setTab('account')}
+            onOpenStudio={() => setTab('studio')}
+          />
+        )}
+
         {tab === 'demo' && (
-          <LiveDemoPhoneApp client={client} prefs={prefs} onOpenStudio={() => setTab('studio')} />
+          <LiveDemoPhoneApp
+            client={client}
+            prefs={prefs}
+            activePerks={activePerks}
+            intensity={intensity}
+            generationMode={generationMode}
+            launchedScenario={launchedScenario}
+            onOpenStudio={() => setTab('studio')}
+          />
         )}
 
         {tab === 'studio' && (
@@ -1078,80 +1106,23 @@ export default function App() {
         {tab === 'design' && <DesignSystemReactView />}
 
         {tab === 'account' && (
-          <section className="mx-auto max-w-md rounded-vaniLg border border-[var(--vani-border)] bg-vani-surface p-6 shadow-[var(--vani-shadow-card)]">
-            {token ? (
-              <div className="space-y-4">
-                <h2 className="font-editorial text-2xl font-normal">Signed in</h2>
-                <p className="text-sm text-vani-inkSoft">
-                  {sessionUser ? `${sessionUser.display_name} (${sessionUser.email})` : 'Active synced session'}
-                </p>
-                <button
-                  type="button"
-                  className="vani-btn vani-btn--secondary"
-                  onClick={() => {
-                    localStorage.removeItem(TOKEN_KEY);
-                    setToken(null);
-                    setSessionUser(null);
-                  }}
-                >
-                  Sign Out
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleAuthSubmit} className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-editorial text-2xl font-normal">
-                    {authMode === 'register' ? 'Create Account' : 'Sign In'}
-                  </h2>
-                  <button
-                    type="button"
-                    className="text-sm font-semibold text-vani-terracotta underline"
-                    onClick={() => setAuthMode((m) => (m === 'register' ? 'login' : 'register'))}
-                  >
-                    {authMode === 'register' ? 'Already have an account?' : 'Create new account'}
-                  </button>
-                </div>
-                {authMode === 'register' && (
-                  <input
-                    type="text"
-                    required
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Your name"
-                    aria-label="Your name"
-                    className="w-full rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-2 text-sm"
-                  />
-                )}
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email address"
-                  aria-label="Email address"
-                  className="w-full rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-2 text-sm"
-                />
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password (8+ characters)"
-                  aria-label="Password"
-                  className="w-full rounded-vaniMd border border-[var(--vani-border-strong)] bg-vani-canvas px-3 py-2 text-sm"
-                />
-                {authError && (
-                  <div className="vani-alert-error" role="alert">
-                    {authError}
-                  </div>
-                )}
-                <button type="submit" className="vani-btn vani-btn--confirm w-full">
-                  {authMode === 'register' ? 'Create Account' : 'Sign In'}
-                </button>
-              </form>
-            )}
-          </section>
+          <OnboardingAuthExperience
+            client={client}
+            token={token}
+            sessionUser={sessionUser}
+            onAuthenticated={(session) => {
+              localStorage.setItem(TOKEN_KEY, session.access_token);
+              setToken(session.access_token);
+              setSessionUser(session.user);
+              setTab('languages');
+            }}
+            onSignOut={() => {
+              localStorage.removeItem(TOKEN_KEY);
+              setToken(null);
+              setSessionUser(null);
+            }}
+            onTryDemo={() => setTab('demo')}
+          />
         )}
       </main>
     </ClickSpark>

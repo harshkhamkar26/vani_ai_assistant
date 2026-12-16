@@ -131,6 +131,23 @@ class LocalSuggestResponse(BaseModel):
     chips: list[LocalSuggestChip]
     complexity_tier: Literal["local", "fast", "strong_multilingual"]
     latency_ms: float
+    clarity_score: int = 84
+    tone_signals: list[str] = Field(default_factory=list)
+    friction_warning: Optional[str] = None
+
+
+class SummarizeRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=8000)
+    context: CommunicationContext = "colleague"
+    target_language: str = "en-IN"
+
+
+class SummarizeResponse(BaseModel):
+    summary: str
+    action_items: list[str] = Field(default_factory=list)
+    detected_language: str
+    suggested_reply: str
+    latency_ms: float
 
 
 class ContextLanguageRule(BaseModel):

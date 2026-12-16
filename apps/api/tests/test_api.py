@@ -388,5 +388,40 @@ def test_sov_to_svo_hinglish_and_imperative_sentence_framing():
     assert "aaunga" not in r3.lower()
 
 
+def test_tone_friction_radar_and_thread_summarize():
+    client = make_test_client(daily_limit=100)
+
+    # 1. Abrupt Hinglish draft for formal recipient triggers Tone Friction Radar
+    radar = client.post(
+        "/v1/suggest/local",
+        json={
+            "text": "kal report bhej do bahut jaldi chahiye",
+            "context": "client",
+            "target_language": "en-IN",
+        },
+    )
+    assert radar.status_code == 200
+    rdata = radar.json()
+    assert 35 <= rdata["clarity_score"] < 80
+    assert "Code-mixed" in rdata["tone_signals"]
+    assert rdata["friction_warning"] is not None
+
+    # 2. Thread / voice transcript summarization extracts summary + action items + reply
+    summary = client.post(
+        "/v1/summarize",
+        json={
+            "text": "Prof. Mehta: Please confirm capstone submission.\nYou: Sir kal viral fever tha, by Friday 4 PM submit kar denge.",
+            "context": "professor",
+            "target_language": "en-IN",
+        },
+    )
+    assert summary.status_code == 200
+    sdata = summary.json()
+    assert len(sdata["summary"]) > 10
+    assert len(sdata["action_items"]) >= 1
+    assert "Dear Professor" in sdata["suggested_reply"]
+
+
+
 
 

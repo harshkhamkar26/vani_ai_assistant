@@ -5,7 +5,10 @@ from ..schemas import (
     LocalSuggestChip,
     LocalSuggestRequest,
     LocalSuggestResponse,
+    SummarizeRequest,
+    SummarizeResponse,
 )
+from .linguistic import rewrite_clause_to_english
 
 SCRIPT_RANGES: tuple[tuple[str, str], ...] = (
     (r"[\u0C80-\u0CFF]", "kn"),
@@ -103,12 +106,135 @@ def quick_local_grammar_fix(text: str) -> str:
     return out
 
 
+def analyze_tone_radar(
+    text: str, context: CommunicationContext | None, detected: str, code_mixed: bool
+) -> tuple[int, list[str], str | None]:
+    """Compute sub-millisecond Clarity Score, Tone Signals, and Pre-Send Friction Warning."""
+    low = text.lower()
+    score = 88
+    signals: list[str] = []
+    warning: str | None = None
+
+    formal_ctx = context in {
+        "professor",
+        "university",
+        "college",
+        "manager",
+        "employer",
+        "recruiter",
+        "interviewer",
+        "client",
+        "formal_application",
+    }
+
+    if code_mixed:
+        signals.append("Code-mixed")
+        if formal_ctx:
+            score -= 18
+            warning = f"Mixed-script / informal phrasing may feel casual for a {context.replace('_', ' ')}."
+    if re.search(r"\b(jaldi|fast|asap|turant|abhi ke abhi|send me|bhej do|kar do)\b", low):
+        signals.append("Direct / Urgent")
+        if formal_ctx:
+            score -= 16
+            warning = warning or "Imperative urgency detected — tap Polite or Softer before sending."
+    if text.isupper() and len(text.strip()) >= 8:
+        signals.append("All-Caps")
+        score -= 22
+        warning = "All-caps reads like shouting; Vani can soften the tone in 1 tap."
+    if re.search(r"\b(nahi|nhi|cant|can't|won't|impossible)\b", low):
+        signals.append("Negative framing")
+        if formal_ctx:
+            score -= 8
+    if re.search(r"\b(please|kindly|thank|appreciate|sorry|apolog|regards|sir|ma'?am)\b", low):
+        signals.append("Polite cue")
+        score += 6
+    if len(text.split()) >= 12 and not any(p in text for p in (".", ",", "?", "!")):
+        signals.append("Run-on draft")
+        score -= 7
+
+    if not signals:
+        signals.append("Clear" if score >= 85 else "Conversational")
+
+    return max(35, min(99, score)), signals[:3], warning
+
+
+def _clean_summary_line(line: str, context: str, detected: str) -> str:
+    if "+" in detected or detected.startswith("hi"):
+        rewritten = rewrite_clause_to_english(line, "more_polite", context, "")
+        if rewritten:
+            return rewritten
+    return quick_local_grammar_fix(line)
+
+
+def summarize_conversation(req: SummarizeRequest) -> SummarizeResponse:
+    """Fast local conversation & voice-transcript summarizer with action-item extraction."""
+    t0 = time.perf_counter()
+    detected = detect_language_tag(req.text)
+    raw_lines = [ln.strip() for ln in re.split(r"[\n.?!]+", req.text) if ln.strip()]
+    action_items: list[str] = []
+
+    for ln in raw_lines:
+        low = ln.lower()
+        if any(
+            k in low
+            for k in (
+                "by ",
+                "tomorrow",
+                "kal",
+                "monday",
+                "friday",
+                "pm",
+                "am",
+                "submit",
+                "send",
+                "bhej",
+                "meeting",
+                "call",
+                "review",
+                "deadline",
+                "need",
+                "chahiye",
+            )
+        ):
+            clean_item = _clean_summary_line(ln, req.context, detected)
+            if clean_item and clean_item not in action_items:
+                action_items.append(clean_item)
+
+    if not action_items and raw_lines:
+        action_items.append(_clean_summary_line(raw_lines[0], req.context, detected))
+
+    top_points = [_clean_summary_line(ln, req.context, detected) for ln in raw_lines[:2]]
+    summary = " ".join([p for p in top_points if p]).strip() or quick_local_grammar_fix(req.text)
+
+    ctx_salutation = {
+        "professor": "Dear Professor, ",
+        "client": "Hi, ",
+        "manager": "Hi, ",
+        "recruiter": "Hello, ",
+        "friend": "Hey! ",
+    }.get(req.context, "Hi, ")
+    suggested_reply = (
+        f"{ctx_salutation}thank you for the update. I've noted the key points and will follow up promptly."
+    )
+    latency_ms = round((time.perf_counter() - t0) * 1000, 3)
+    return SummarizeResponse(
+        summary=summary,
+        action_items=action_items[:4],
+        detected_language=detected,
+        suggested_reply=suggested_reply,
+        latency_ms=latency_ms,
+    )
+
+
 def build_local_suggestions(req: LocalSuggestRequest) -> LocalSuggestResponse:
     t0 = time.perf_counter()
     detected = detect_language_tag(req.text)
     code_mixed = "+" in detected
     contexts = recommend_contexts(req.text)
     quick_fix = quick_local_grammar_fix(req.text)
+    clarity_score, tone_signals, friction_warning = analyze_tone_radar(
+        req.text, req.context or (contexts[0] if contexts else "general"), detected, code_mixed
+    )
 
     chips = [
         LocalSuggestChip(label="Polite", action="say_it_better", outcome="more_polite"),
@@ -132,4 +258,7 @@ def build_local_suggestions(req: LocalSuggestRequest) -> LocalSuggestResponse:
         chips=chips[:5],
         complexity_tier=tier,
         latency_ms=latency_ms,
+        clarity_score=clarity_score,
+        tone_signals=tone_signals,
+        friction_warning=friction_warning,
     )
