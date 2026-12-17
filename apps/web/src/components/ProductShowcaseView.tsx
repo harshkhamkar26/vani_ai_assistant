@@ -1,30 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Cpu,
   FileText,
-  Globe2,
   Keyboard,
-  Lock,
   Mic,
-  ShieldCheck,
+  MicOff,
+  RotateCcw,
+  Search,
   Sliders,
-  Smartphone,
   Sparkles,
   Volume2,
-  Zap,
 } from 'lucide-react';
 import type {
   CommunicationContext,
   GenerationMode,
+  LocalSuggestResponse,
   SayItBetterOutcome,
   SummarizeResponse,
+  TransformResponse,
 } from '../../../../packages/shared-types/index';
 import { VaniClient } from '../../../../packages/sdk-client/index';
 import { VaniCompanionOrb } from './VaniCompanionOrb';
+import {
+  InteractivePrivacyAndRoadmap,
+  InteractiveProblemFixer,
+  InteractiveThreeStepSandbox,
+  speakQuick,
+} from './ShowcaseInteractiveSections';
 
 export interface ShowcaseScenarioLaunch {
   context: CommunicationContext;
@@ -59,8 +63,8 @@ const ORBIT_SUGGESTIONS: ReadonlyArray<{
   {
     id: 'prof',
     title: 'Academic · Professor',
-    tag: 'Polite · 1.2ms',
-    text: '“Sir kal assignment submit nahi kar paunga…” → “Dear Professor, I am unwell with a viral fever. May I submit tomorrow’s assignment a day late?”',
+    tag: 'Polite · <2ms',
+    text: '“Sir kal assignment submit nahi kar paunga…” → Polite extension email',
     posClass: 'lg:-left-10 lg:top-6',
     scenario: {
       context: 'professor',
@@ -73,7 +77,7 @@ const ORBIT_SUGGESTIONS: ReadonlyArray<{
     id: 'client',
     title: 'Work · Client Update',
     tag: 'Diplomatic · EN-IN',
-    text: '“kal report bhej do bahut jaldi chahiye” → “Could you please share tomorrow’s report at your earliest convenience?”',
+    text: '“kal report bhej do bahut jaldi chahiye” → Diplomatic client request',
     posClass: 'lg:-right-10 lg:top-10',
     scenario: {
       context: 'client',
@@ -86,7 +90,7 @@ const ORBIT_SUGGESTIONS: ReadonlyArray<{
     id: 'friend',
     title: 'Best Friend · Hinglish',
     tag: 'Preserved Mix',
-    text: 'Keeps natural Hinglish warmth intact while cleaning flow for WhatsApp & Telegram chats.',
+    text: 'Keeps natural Hinglish warmth intact while cleaning flow for WhatsApp.',
     posClass: 'lg:-left-8 lg:bottom-8',
     scenario: {
       context: 'best_friend',
@@ -99,7 +103,7 @@ const ORBIT_SUGGESTIONS: ReadonlyArray<{
     id: 'elder',
     title: 'Accessibility · Elder Mode',
     tag: 'Clear & Large UI',
-    text: 'Enlarges tap targets and transforms dense messages into crystal-clear, simple everyday phrasing.',
+    text: 'Transforms dense notes into crystal-clear everyday phrasing for parents.',
     posClass: 'lg:-right-8 lg:bottom-6',
     scenario: {
       context: 'family',
@@ -109,15 +113,6 @@ const ORBIT_SUGGESTIONS: ReadonlyArray<{
       generationMode: 'elder_friendly',
     },
   },
-];
-
-const ANXIETY_MARQUEE = [
-  'Will I sound rude to my manager?',
-  'Grammar anxiety in English emails',
-  'Switching to ChatGPT breaks my WhatsApp flow',
-  'Thinking in Hindi/Marathi, typing in English',
-  'How do I decline a client deadline politely?',
-  'Parents struggle with complex AI prompt boxes',
 ];
 
 const SITUATION_CARDS: ReadonlyArray<{
@@ -134,7 +129,7 @@ const SITUATION_CARDS: ReadonlyArray<{
     id: 'academics',
     filter: 'For Academics',
     title: 'Vani for College & Professors',
-    desc: 'Turn rushed Hinglish notes about extensions, attendance, or project doubts into respectful academic emails without losing dates or facts.',
+    desc: 'Turn rushed Hinglish notes about extensions or project doubts into respectful academic emails without losing dates.',
     pill: 'Respectful & Clear',
     bg: 'linear-gradient(135deg, #EDE9FE 0%, #DDD6FE 100%)',
     ink: '#2E1E5B',
@@ -149,7 +144,7 @@ const SITUATION_CARDS: ReadonlyArray<{
     id: 'sales',
     filter: 'For Work & Clients',
     title: 'Vani for Clients & Standups',
-    desc: 'Soften urgent imperatives like “jaldi bhej do” into confident, diplomatic client follow-ups directly inside WhatsApp Web, Slack, or Gmail.',
+    desc: 'Soften urgent imperatives like “jaldi bhej do” into confident, diplomatic client follow-ups inside WhatsApp or Gmail.',
     pill: 'Reach Your Goals',
     bg: 'linear-gradient(135deg, #E0F2FE 0%, #BAE6FD 100%)',
     ink: '#0F3D5E',
@@ -164,7 +159,7 @@ const SITUATION_CARDS: ReadonlyArray<{
     id: 'career',
     filter: 'For Interviews',
     title: 'Vani for Recruiters & Career',
-    desc: 'Craft crisp LinkedIn replies, portfolio follow-ups, and interview scheduling notes that sound naturally confident—never robotic.',
+    desc: 'Craft crisp LinkedIn replies, portfolio follow-ups, and interview scheduling notes that sound naturally confident.',
     pill: 'Be Confident',
     bg: 'linear-gradient(135deg, #FAEAE5 0%, #F5D5CB 100%)',
     ink: '#6B2410',
@@ -179,7 +174,7 @@ const SITUATION_CARDS: ReadonlyArray<{
     id: 'family',
     filter: 'For Family & Elders',
     title: 'Vani for Family & Everyday Chat',
-    desc: 'Keep Hinglish warmth alive for friends, or enable Elder-Friendly mode with larger keys and plain-language explanations for parents.',
+    desc: 'Keep Hinglish warmth alive for friends, or enable Elder-Friendly mode with larger keys and plain-language clarity.',
     pill: 'Warm & Human',
     bg: 'linear-gradient(135deg, #FCE7F3 0%, #FBCFE8 100%)',
     ink: '#6B1D45',
@@ -198,8 +193,26 @@ const PERK_OPTIONS = [
   { id: 'Empathetic', desc: 'Acknowledge feelings before stating constraints' },
   { id: 'Concise', desc: 'Strip filler words for crisp Slack/WhatsApp chats' },
   { id: 'Confident', desc: 'Active voice with zero apologetic hedging' },
-  { id: 'Gen-Z Crisp', desc: 'Natural lowercase/casual vibe with zero stiffness' },
+  { id: 'Gen-Z Crisp', desc: 'Natural casual vibe with zero stiffness' },
   { id: 'Elder-Friendly', desc: 'High-clarity vocabulary & larger touch targets' },
+] as const;
+
+const TRANSCRIPT_PRESETS = [
+  {
+    label: 'Prof. Mehta Extension',
+    ctx: 'professor' as CommunicationContext,
+    text: 'Prof. Mehta: Please confirm if your team is submitting the capstone report tomorrow.\nYou: Sir kal tabiyat thodi kharab hai, viral fever tha. By Friday 4 PM submit kar denge.',
+  },
+  {
+    label: 'Client Release Delay',
+    ctx: 'client' as CommunicationContext,
+    text: 'Rohan (Client): Are we launching on Friday?\nYou: Friday tight hoga, Monday safe launch rahega. Friday 5 PM preview link bhej dunga.',
+  },
+  {
+    label: 'Standup Voice Note',
+    ctx: 'manager' as CommunicationContext,
+    text: 'Ananya: Share release metrics before standup.\nYou: API latency 2ms pe aa gaya hai, extension build ready hai, 4 PM review call rakh sakte hain.',
+  },
 ] as const;
 
 const FAQ_ITEMS = [
@@ -221,6 +234,145 @@ const FAQ_ITEMS = [
   },
 ] as const;
 
+function SituationInteractiveCard({
+  client,
+  card,
+  onLaunchDemo,
+}: {
+  client: VaniClient;
+  card: (typeof SITUATION_CARDS)[number];
+  onLaunchDemo: (s?: ShowcaseScenarioLaunch) => void;
+}) {
+  const [draft, setDraft] = useState(card.scenario.draft);
+  const [tone, setTone] = useState<SayItBetterOutcome>(card.scenario.outcome);
+  const [lang, setLang] = useState<'en-IN' | 'hi-Latn'>('en-IN');
+  const [preview, setPreview] = useState<string>('');
+  const [busy, setBusy] = useState(false);
+
+  async function runCardPreview(nextTone: SayItBetterOutcome, nextLang: 'en-IN' | 'hi-Latn') {
+    setTone(nextTone);
+    setLang(nextLang);
+    if (!draft.trim()) return;
+    setBusy(true);
+    try {
+      const data = await client.transform(
+        {
+          text: draft,
+          action: 'say_it_better',
+          outcome: nextTone,
+          context: card.scenario.context,
+          target_language: nextLang,
+          preserve_mixed_language: nextLang === 'hi-Latn',
+          generation_mode: card.scenario.generationMode || 'standard',
+          variant_count: 1,
+          client_platform: 'web_dashboard',
+        },
+        { cancelPrevious: false }
+      );
+      setPreview(data.primary.text);
+    } catch {
+      // ignore offline
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className="flex flex-col justify-between rounded-[24px] p-5 shadow-sm transition hover:shadow-md sm:p-6"
+      style={{ background: card.bg, color: card.ink }}
+    >
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-block rounded-full bg-white/80 px-3 py-0.5 text-[11px] font-bold">
+            {card.pill}
+          </span>
+          <button
+            type="button"
+            onClick={() => runCardPreview(tone, lang === 'en-IN' ? 'hi-Latn' : 'en-IN')}
+            className="rounded-full bg-black/10 px-2.5 py-0.5 text-[11px] font-bold hover:bg-black/20"
+          >
+            🌐 {lang === 'en-IN' ? 'EN-IN' : 'Hinglish'}
+          </button>
+        </div>
+        <h3 className="mt-3 font-editorial text-2xl font-normal">{card.title}</h3>
+        <p className="mt-1.5 text-xs leading-relaxed opacity-90 sm:text-sm">{card.desc}</p>
+
+        <textarea
+          rows={2}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          aria-label={`${card.title} draft`}
+          className="mt-3 w-full rounded-xl border border-black/15 bg-white/85 p-2.5 text-xs text-[#1E1915]"
+        />
+
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {(
+            [
+              ['more_polite', 'Polite'],
+              ['softer', 'Softer'],
+              ['more_confident', 'Confident'],
+              ['shorter', 'Shorter'],
+            ] as const
+          ).map(([o, lbl]) => (
+            <button
+              key={o}
+              type="button"
+              onClick={() => runCardPreview(o, lang)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                tone === o && preview ? 'bg-black text-white' : 'bg-white/75 text-[#1E1915] hover:bg-white'
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+
+        {(busy || preview) && (
+          <div className="mt-2.5 rounded-xl border border-black/10 bg-white/90 p-2.5 text-xs text-[#1E1915]">
+            <div className="flex items-center justify-between text-[10px] font-bold uppercase opacity-70">
+              <span>{busy ? 'Refining…' : 'Live Preview'}</span>
+              {preview && (
+                <button
+                  type="button"
+                  onClick={() => speakQuick(preview)}
+                  className="inline-flex items-center gap-1 underline"
+                >
+                  <Volume2 className="h-3 w-3" /> Speak
+                </button>
+              )}
+            </div>
+            {!busy && <p className="mt-1 font-medium">{preview}</p>}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-black/10 pt-3">
+        <button
+          type="button"
+          onClick={() => runCardPreview(tone, lang)}
+          className="text-xs font-bold underline"
+        >
+          {busy ? 'Updating…' : 'Preview Here'}
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            onLaunchDemo({
+              ...card.scenario,
+              draft,
+              outcome: tone,
+            })
+          }
+          className="inline-flex items-center gap-1.5 rounded-full bg-black/85 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-black"
+        >
+          Open in Keyboard <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ProductShowcaseView({
   client,
   engineInfo,
@@ -234,16 +386,161 @@ export function ProductShowcaseView({
   onOpenOnboarding,
   onOpenStudio,
 }: ProductShowcaseViewProps) {
-  const [activeStep, setActiveStep] = useState<1 | 2 | 3>(2);
-  const [situationFilter, setSituationFilter] = useState<string>('All');
-  const [openFaq, setOpenFaq] = useState<number>(0);
+  // Hero Live Phone Interactive State
+  const [heroDraft, setHeroDraft] = useState('kal report bhej do bahut jaldi chahiye');
+  const [heroUndo, setHeroUndo] = useState<string | null>(null);
+  const [heroCtx, setHeroCtx] = useState<CommunicationContext>('client');
+  const [heroMode, setHeroMode] = useState<'listen' | 'hinglish' | 'tone' | 'elder'>('listen');
+  const [heroLocal, setHeroLocal] = useState<LocalSuggestResponse | null>(null);
+  const [heroResult, setHeroResult] = useState<TransformResponse | null>(null);
+  const [heroBusy, setHeroBusy] = useState(false);
+  const [heroListening, setHeroListening] = useState(false);
 
-  // Live Conversation Summarizer (inspired by Video 2's Transcription & Summaries card)
-  const [transcriptInput, setTranscriptInput] = useState(
-    'Prof. Mehta: Please confirm if your team is submitting the capstone report tomorrow.\nYou: Sir kal tabiyat thodi kharab hai, viral fever tha. By Friday 4 PM submit kar denge.\nProf. Mehta: Okay, send the draft slides before Thursday evening.'
-  );
+  // Perks Live Preview State
+  const [perkSampleInput, setPerkSampleInput] = useState('kal report bhej do bahut jaldi chahiye');
+  const [perkPreview, setPerkPreview] = useState<string>('');
+  const [perkBusy, setPerkBusy] = useState(false);
+
+  // Summarizer State
+  const [transcriptInput, setTranscriptInput] = useState<string>(TRANSCRIPT_PRESETS[0].text);
+  const [summaryCtx, setSummaryCtx] = useState<CommunicationContext>(TRANSCRIPT_PRESETS[0].ctx);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [summaryOut, setSummaryOut] = useState<SummarizeResponse | null>(null);
+
+  // Situations & FAQ State
+  const [situationFilter, setSituationFilter] = useState<string>('All');
+  const [faqQuery, setFaqQuery] = useState('');
+  const [openFaq, setOpenFaq] = useState<number>(0);
+
+  // Live Hero <2ms local suggest
+  useEffect(() => {
+    if (heroDraft.trim().length < 4) {
+      setHeroLocal(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      client
+        .suggestLocal({
+          text: heroDraft,
+          context: heroCtx,
+          target_language: heroMode === 'hinglish' ? 'hi-Latn' : 'en-IN',
+          generation_mode: heroMode === 'elder' ? 'elder_friendly' : generationMode,
+        })
+        .then(setHeroLocal)
+        .catch(() => {});
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [client, heroDraft, heroCtx, heroMode, generationMode]);
+
+  // Live Perks Preview (auto-updates when perks or intensity change!)
+  useEffect(() => {
+    if (!perkSampleInput.trim()) return;
+    const timer = window.setTimeout(async () => {
+      setPerkBusy(true);
+      try {
+        const res = await client.transform({
+          text: perkSampleInput,
+          action: 'say_it_better',
+          outcome: activePerks.includes('Confident')
+            ? 'more_confident'
+            : activePerks.includes('Empathetic')
+              ? 'more_empathetic'
+              : activePerks.includes('Concise')
+                ? 'shorter'
+                : 'more_diplomatic',
+          context: 'client',
+          target_language: 'en-IN',
+          generation_mode: generationMode,
+          custom_instruction: [
+            activePerks.length ? `Perks: ${activePerks.join(', ')}` : '',
+            intensity <= 33 ? 'Light grammar fix' : intensity >= 75 ? 'Executive polish' : '',
+          ]
+            .filter(Boolean)
+            .join('. '),
+          variant_count: 1,
+          client_platform: 'web_dashboard',
+        }, { cancelPrevious: false });
+        setPerkPreview(res.primary.text);
+      } catch {
+        // ignore
+      } finally {
+        setPerkBusy(false);
+      }
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [client, perkSampleInput, activePerks, intensity, generationMode]);
+
+  async function runHeroRefine(
+    overrideText?: string,
+    overrideCtx?: CommunicationContext,
+    overrideOutcome: SayItBetterOutcome = 'more_polite',
+    overrideLang?: string
+  ) {
+    const txt = (overrideText ?? heroDraft).trim();
+    if (!txt) return;
+    setHeroBusy(true);
+    try {
+      const res = await client.transform({
+        text: txt,
+        action: 'say_it_better',
+        outcome: overrideOutcome,
+        context: overrideCtx ?? heroCtx,
+        target_language: overrideLang ?? (heroMode === 'hinglish' ? 'hi-Latn' : 'en-IN'),
+        preserve_mixed_language: (overrideLang ?? (heroMode === 'hinglish' ? 'hi-Latn' : 'en-IN')) === 'hi-Latn',
+        generation_mode: heroMode === 'elder' ? 'elder_friendly' : generationMode,
+        variant_count: 3,
+        client_platform: 'web_dashboard',
+      });
+      setHeroResult(res);
+      if (heroUndo === null) setHeroUndo(heroDraft);
+      setHeroDraft(res.primary.text);
+    } catch {
+      // ignore
+    } finally {
+      setHeroBusy(false);
+    }
+  }
+
+  function startHeroMic() {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      };
+    };
+    const Rec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!Rec) return;
+    setHeroListening(true);
+    const rec = new Rec();
+    rec.lang = 'hi-IN';
+    rec.interimResults = true;
+    rec.onresult = (ev) => {
+      let combined = '';
+      for (let i = 0; i < ev.results.length; i += 1) {
+        combined += `${ev.results[i]?.[0]?.transcript || ''} `;
+      }
+      if (combined.trim()) setHeroDraft(combined.trim());
+    };
+    rec.onerror = () => setHeroListening(false);
+    rec.onend = () => setHeroListening(false);
+    try {
+      rec.start();
+    } catch {
+      setHeroListening(false);
+    }
+  }
 
   async function runThreadSummary() {
     if (!transcriptInput.trim()) return;
@@ -251,15 +548,19 @@ export function ProductShowcaseView({
     try {
       const out = await client.summarize({
         text: transcriptInput,
-        context: 'professor',
+        context: summaryCtx,
         target_language: 'en-IN',
       });
       setSummaryOut(out);
     } catch {
-      // ignore transient error
+      // ignore
     } finally {
       setSummaryLoading(false);
     }
+  }
+
+  function scrollToSection(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   const filteredSituations =
@@ -267,91 +568,245 @@ export function ProductShowcaseView({
       ? SITUATION_CARDS
       : SITUATION_CARDS.filter((s) => s.filter === situationFilter);
 
+  const filteredFaqs = FAQ_ITEMS.filter(
+    (f) =>
+      !faqQuery.trim() ||
+      f.q.toLowerCase().includes(faqQuery.toLowerCase()) ||
+      f.a.toLowerCase().includes(faqQuery.toLowerCase())
+  );
+
   return (
-    <div className="space-y-12 pb-8">
-      {/* 1. COSMIC HERO SECTION (Video 2 Hero + Video 1 Companion Orb) */}
-      <section className="vani-cosmic-hero relative overflow-hidden rounded-[28px] border border-white/10 px-6 py-12 shadow-2xl sm:px-10 sm:py-14">
+    <div className="space-y-10 pb-8">
+      {/* Sticky Quick-Jump Interactive Section Rail */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--vani-border)] bg-vani-surface px-4 py-2.5 shadow-sm">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-vani-terracotta">
+          Interactive Page Sections:
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              ['sec-hero', 'Live Hero Phone'],
+              ['sec-friction', 'Friction Lab'],
+              ['sec-steps', '3-Step Sandbox'],
+              ['sec-perks', 'Perks & Summary'],
+              ['sec-situations', 'Situations Lab'],
+              ['sec-privacy', 'Privacy & Roadmap'],
+              ['sec-faq', 'FAQ'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => scrollToSection(id)}
+              className="rounded-full border border-[var(--vani-border)] bg-vani-canvas px-3 py-1 text-xs font-semibold text-vani-inkSoft transition hover:border-[#B34222] hover:text-vani-ink"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 1. INTERACTIVE COSMIC HERO + LIVE PHONE COMPOSER + ORBITING CARDS */}
+      <section
+        id="sec-hero"
+        className="vani-cosmic-hero relative overflow-hidden rounded-[28px] border border-white/10 px-6 py-10 shadow-2xl sm:px-10 sm:py-12"
+      >
         <div className="mx-auto max-w-4xl text-center">
           <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-medium text-[#F6F0E6]/90 backdrop-blur">
             <Sparkles className="h-3.5 w-3.5 text-[#EE7B5A]" />
             <span>Tier-1 Local NLP (&lt;2ms) + Gemini / Groq Router · {engineInfo}</span>
           </div>
 
-          <h1 className="mt-5 font-editorial text-4xl font-normal tracking-tight text-white sm:text-5xl md:text-6xl">
+          <h1 className="mt-4 font-editorial text-4xl font-normal tracking-tight text-white sm:text-5xl md:text-6xl">
             Know the right words,{' '}
             <span className="bg-gradient-to-r from-[#EE7B5A] via-[#F7B299] to-[#5EC29F] bg-clip-text text-transparent">
               at the right moment.
             </span>
           </h1>
 
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-white/75 sm:text-base">
-            Think naturally in Hindi, Hinglish, Marathi, or rough English. Vani lives inside your keyboard and browser to turn raw thoughts into confident, relationship-aware messages—without ever switching apps.
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-white/75 sm:text-base">
+            Every section on this page is live—type or speak directly inside the Cosmic Phone below, test tone friction, stream suggestions, and explore scenarios without leaving the page.
           </p>
 
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          {/* Interactive Hero Mode Pills */}
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            {(
+              [
+                ['listen', 'Live Listening'],
+                ['hinglish', 'Hinglish Mode'],
+                ['tone', 'Executive Tone'],
+                ['elder', 'Elder Friendly'],
+              ] as const
+            ).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  setHeroMode(m);
+                  if (m === 'elder') onChangeGenerationMode('elder_friendly');
+                  else if (generationMode === 'elder_friendly') onChangeGenerationMode('standard');
+                }}
+                className={`rounded-full px-3.5 py-1 text-xs font-semibold transition ${
+                  heroMode === m
+                    ? 'bg-[#EE7B5A] text-[#171411]'
+                    : 'border border-white/20 bg-white/5 text-white/80 hover:bg-white/15'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => onLaunchDemo()}
-              className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#B34222] px-6 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:bg-[#98361A]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#B34222] px-6 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-[#98361A]"
             >
-              <Keyboard className="h-4 w-4" />
-              Try Live Keyboard Demo
-              <ArrowRight className="h-4 w-4" />
+              <Keyboard className="h-4 w-4" /> Full QWERTY Phone Demo <ArrowRight className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={onOpenOnboarding}
-              className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 py-2 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
             >
               3D Onboarding &amp; Sign In
             </button>
             <button
               type="button"
               onClick={onOpenStudio}
-              className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-white/85 transition hover:bg-white/5"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/15 px-5 py-2 text-sm font-semibold text-white/85 transition hover:bg-white/5"
             >
-              Open Full Writing Studio
+              Full Writing Studio
             </button>
           </div>
         </div>
 
-        {/* Central Phone Mockup + Orbiting Suggestion Cards (Video 2 Signature Hero) */}
-        <div className="relative mx-auto mt-12 max-w-4xl">
-          <div className="mx-auto flex max-w-[290px] flex-col items-center rounded-[36px] border-2 border-white/20 bg-[#141218]/90 p-5 text-center shadow-[0_30px_80px_rgba(0,0,0,0.65)] backdrop-blur">
+        {/* Central Interactive Phone + 4 Orbiting Clickable Suggestion Cards */}
+        <div className="relative mx-auto mt-10 max-w-4xl">
+          <div className="mx-auto flex max-w-[330px] flex-col items-center rounded-[34px] border-2 border-white/20 bg-[#141218]/95 p-4 text-center shadow-[0_30px_80px_rgba(0,0,0,0.65)] backdrop-blur">
             {/* Dynamic Island */}
-            <div className="mb-4 flex items-center gap-2 rounded-full bg-black px-3.5 py-1 text-[11px] font-semibold text-white/90">
-              <span className="h-2 w-2 rounded-full bg-[#5EC29F]" />
-              Vani Listening · &lt;2ms
+            <div className="mb-3 flex items-center gap-2 rounded-full bg-black px-3.5 py-1 text-[10px] font-semibold text-white/90">
+              <span className={`h-2 w-2 rounded-full ${heroBusy || heroListening ? 'animate-pulse bg-[#EE7B5A]' : 'bg-[#5EC29F]'}`} />
+              {heroBusy
+                ? 'Refining live…'
+                : heroLocal
+                  ? `${heroLocal.detected_language} · Clarity ${heroLocal.clarity_score ?? 84}/100`
+                  : 'Vani Listening · <2ms'}
             </div>
-            <VaniCompanionOrb size="sm" listening moodLabel="Tap any orbiting card" />
-            <div className="mt-4 flex items-center justify-center gap-1.5" aria-hidden="true">
-              {[18, 28, 14, 32, 20, 26, 14].map((h, i) => (
-                <span
-                  key={i}
-                  className="vani-wave-bar w-1 rounded-full bg-[#EE7B5A]"
-                  style={{ height: `${h}px`, animationDelay: `${i * 0.12}s` }}
-                />
-              ))}
+
+            <VaniCompanionOrb
+              size="sm"
+              listening={heroListening || heroMode === 'listen'}
+              moodLabel={heroMode === 'hinglish' ? 'Hinglish Preserved' : heroMode === 'elder' ? 'Elder Clarity' : `${heroCtx} context`}
+            />
+
+            {/* Live Interactive Input Inside Hero Phone */}
+            <div className="mt-3 w-full space-y-2 text-left">
+              <textarea
+                rows={2}
+                value={heroDraft}
+                onChange={(e) => setHeroDraft(e.target.value)}
+                aria-label="Hero live phone draft"
+                placeholder="Type Hinglish or click an orbiting card..."
+                className="w-full rounded-xl border border-white/15 bg-white/10 p-2.5 text-xs text-white placeholder:text-white/45"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={startHeroMic}
+                    aria-label="Hero phone voice input"
+                    className={`rounded-full p-1.5 ${heroListening ? 'bg-[#B34222] text-white' : 'bg-white/10 text-white/85 hover:bg-white/20'}`}
+                  >
+                    {heroListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => speakQuick(heroDraft)}
+                    aria-label="Speak hero text"
+                    className="rounded-full bg-white/10 p-1.5 text-white/85 hover:bg-white/20"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                  </button>
+                  {heroUndo !== null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHeroDraft(heroUndo);
+                        setHeroUndo(null);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 text-[10px] font-semibold text-white"
+                    >
+                      <RotateCcw className="h-3 w-3" /> Undo
+                    </button>
+                  )}
+                </div>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => runHeroRefine(undefined, undefined, 'more_polite')}
+                    disabled={heroBusy}
+                    className="rounded-full bg-[#B34222] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#98361A]"
+                  >
+                    Polite
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => runHeroRefine(undefined, undefined, 'softer')}
+                    disabled={heroBusy}
+                    className="rounded-full bg-[#1F5B48] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#174637]"
+                  >
+                    Softer
+                  </button>
+                </div>
+              </div>
+              {heroResult && (
+                <div className="flex items-center justify-between text-[10px] text-[#7DE0BD]">
+                  <span>✓ {heroResult.provider} ({heroResult.latency_ms}ms)</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onLaunchDemo({
+                        context: heroCtx,
+                        incoming: 'Live Hero Draft',
+                        draft: heroDraft,
+                        outcome: 'more_polite',
+                      })
+                    }
+                    className="underline"
+                  >
+                    Open Full Keyboard →
+                  </button>
+                </div>
+              )}
             </div>
-            <p className="mt-3 text-xs text-white/70">
-              “Click any floating suggestion around me to load it live inside the keyboard.”
-            </p>
           </div>
 
-          {/* 4 Orbiting Clickable Suggestion Toasts */}
+          {/* 4 Orbiting Clickable Suggestion Toasts (Update Hero Live!) */}
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:mt-0">
             {ORBIT_SUGGESTIONS.map((card, idx) => (
               <button
                 key={card.id}
                 type="button"
-                onClick={() => onLaunchDemo(card.scenario)}
+                onClick={() => {
+                  setHeroCtx(card.scenario.context);
+                  setHeroUndo(card.scenario.draft);
+                  setHeroDraft(card.scenario.draft);
+                  runHeroRefine(
+                    card.scenario.draft,
+                    card.scenario.context,
+                    card.scenario.outcome,
+                    card.scenario.generationMode === 'elder_friendly' ? 'en-IN' : undefined
+                  );
+                }}
                 style={{ animationDelay: `${idx * 0.45}s` }}
                 className={`vani-orbit-card rounded-2xl border border-white/15 bg-white/10 p-3.5 text-left text-white backdrop-blur-md transition hover:border-[#EE7B5A] hover:bg-white/15 lg:absolute lg:w-72 ${card.posClass}`}
               >
                 <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span className="font-bold text-[#F7B299]">{card.title}</span>
                   <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/80">
-                    {card.tag}
+                    Tap to Run
                   </span>
                 </div>
                 <p className="mt-1.5 text-xs leading-snug text-white/85">{card.text}</p>
@@ -361,201 +816,25 @@ export function ProductShowcaseView({
         </div>
       </section>
 
-      {/* 2. PROBLEM VISUALIZATION + SOCIAL FRICTION MARQUEE (Video 2 00:04-00:08) */}
-      <section className="rounded-[28px] border border-[var(--vani-border)] bg-vani-surface p-6 shadow-[var(--vani-shadow-card)] sm:p-10">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="font-editorial text-2xl font-normal sm:text-3xl">
-            Wish you could express any thought, to anyone, without freezing?
-          </h2>
-          <p className="mt-2 text-sm text-vani-inkSoft">
-            Most multilingual communicators know *exactly* what they want to say—they just lose momentum translating tone under pressure.
-          </p>
-        </div>
+      {/* 2. INTERACTIVE PROBLEM & FRICTION LAB */}
+      <InteractiveProblemFixer client={client} onLaunchDemo={onLaunchDemo} />
 
-        <div className="mt-8 grid items-center gap-6 md:grid-cols-[1fr_auto_1fr]">
-          <div className="rounded-2xl border border-[#C4B5FD] bg-[#EDE9FE] p-6 text-[#2D1E5F] shadow-sm md:-rotate-1">
-            <div className="text-xs font-bold uppercase tracking-wider opacity-75">The Brain Freeze</div>
-            <p className="mt-2 text-sm leading-relaxed">
-              You think clearly in Hindi, Marathi, or Hinglish—but typing a formal reply to a professor or client triggers hesitation and clunky literal translations.
-            </p>
-          </div>
+      {/* 3. INTERACTIVE 3-STEP PIPELINE SANDBOX */}
+      <InteractiveThreeStepSandbox client={client} />
 
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--vani-accent-primary-soft)] font-editorial text-xl font-bold text-vani-terracotta">
-            ?
-          </div>
-
-          <div className="rounded-2xl border border-[#BAE6FD] bg-[#E0F2FE] p-6 text-[#0C3B5E] shadow-sm md:rotate-1">
-            <div className="text-xs font-bold uppercase tracking-wider opacity-75">The Tab-Switching Tax</div>
-            <p className="mt-2 text-sm leading-relaxed">
-              Chats move in real time. Leaving WhatsApp or Gmail to open a separate AI chatbot, explain your context, and copy-paste back breaks your natural flow.
-            </p>
-          </div>
-        </div>
-
-        {/* Scrolling Friction Pills Marquee */}
-        <div className="mt-8 overflow-hidden rounded-2xl bg-[#171411] py-5 text-[#F6F0E6]">
-          <p className="mb-3 px-4 text-center text-xs font-semibold uppercase tracking-wider text-white/70">
-            Reduce communication anxiety—you always have Vani inside your keyboard
-          </p>
-          <div className="vani-marquee-wrap">
-            <div className="vani-marquee-track">
-              {[...ANXIETY_MARQUEE, ...ANXIETY_MARQUEE].map((item, idx) => (
-                <span
-                  key={`${item}-${idx}`}
-                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs text-white/85"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#EE7B5A]" />
-                  {item}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. HOW VANI WORKS WITH YOU — INTERACTIVE 3-STEP FLOW (Video 2 00:13-00:21) */}
-      <section className="rounded-[28px] bg-[#171411] p-6 text-[#F6F0E6] shadow-[var(--vani-shadow-card)] sm:p-10">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-[#EE7B5A]">
-              How Vani Works With You
-            </span>
-            <h2 className="mt-1 font-editorial text-2xl font-normal text-white sm:text-3xl">
-              Three discreet steps inside every chat
-            </h2>
-          </div>
-          <div className="flex gap-2">
-            {([1, 2, 3] as const).map((stepNum) => (
-              <button
-                key={stepNum}
-                type="button"
-                onClick={() => setActiveStep(stepNum)}
-                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                  activeStep === stepNum
-                    ? 'bg-[#B34222] text-white'
-                    : 'border border-white/20 bg-white/5 text-white/75 hover:bg-white/10'
-                }`}
-              >
-                Step {stepNum}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-8 grid items-center gap-8 md:grid-cols-2">
-          <div className="space-y-3">
-            {[
-              {
-                num: 1 as const,
-                icon: Mic,
-                title: '1. Type or Speak Naturally',
-                desc: 'Draft in Hinglish, Hindi, Marathi, or rough voice dictation. Local Tier-1 NLP detects script, context, and tone friction in under 2ms with zero network lag.',
-              },
-              {
-                num: 2 as const,
-                icon: Zap,
-                title: '2. Instant Tone & Context Suggestions',
-                desc: 'Tap Polite, Softer, Confident, Diplomatic, or Shorter right above the QWERTY keys. Our Complexity Router streams polished options while keeping dates and numbers intact.',
-              },
-              {
-                num: 3 as const,
-                icon: Smartphone,
-                title: '3. Insert Discreetly In-Place',
-                desc: 'The active chat box updates atomically via InputConnection (Android) or Shadow DOM (Chrome Extension)—always keeping a 1-tap Undo safety net.',
-              },
-            ].map((s) => {
-              const Icon = s.icon;
-              const selected = activeStep === s.num;
-              return (
-                <button
-                  key={s.num}
-                  type="button"
-                  onClick={() => setActiveStep(s.num)}
-                  className={`block w-full rounded-2xl border p-4 text-left transition ${
-                    selected
-                      ? 'border-[#EE7B5A] bg-white/10'
-                      : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.07]'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 text-sm font-bold text-white">
-                    <Icon className="h-4 w-4 text-[#EE7B5A]" />
-                    {s.title}
-                  </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-white/75">{s.desc}</p>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Interactive Step Visual Preview */}
-          <div className="rounded-3xl border border-white/15 bg-black/50 p-6 text-center">
-            {activeStep === 1 && (
-              <div className="space-y-4">
-                <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs text-[#5EC29F]">
-                  <span className="h-2 w-2 rounded-full bg-[#5EC29F]" />
-                  Tier-1 Local Script Detector · 1.4ms
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-left text-sm text-white/90">
-                  “Sir kal assignment submit nahi kar paunga because viral fever tha.”
-                </div>
-                <div className="flex flex-wrap justify-center gap-2 text-xs">
-                  <span className="rounded-full bg-[#B34222]/30 px-3 py-1 text-[#F7B299]">Detected: hi-Latn+en</span>
-                  <span className="rounded-full bg-[#1F5B48]/40 px-3 py-1 text-[#7DE0BD]">Context: Professor</span>
-                </div>
-              </div>
-            )}
-            {activeStep === 2 && (
-              <div className="space-y-4">
-                <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs text-[#F7B299]">
-                  <Sparkles className="h-3.5 w-3.5" /> SSE Streaming + Semantic Guardrail
-                </div>
-                <div className="space-y-2 text-left">
-                  <div className="rounded-xl border border-[#EE7B5A]/60 bg-[#B34222]/20 p-3 text-xs text-white">
-                    <strong className="text-[#F7B299]">Polite (Professor):</strong> Dear Professor, I am unwell with a viral fever. Would it be possible to submit tomorrow’s assignment a day late?
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-white/80">
-                    <strong className="text-[#7DE0BD]">Shorter:</strong> Sir, I have a viral fever and will submit tomorrow’s assignment a day late.
-                  </div>
-                </div>
-              </div>
-            )}
-            {activeStep === 3 && (
-              <div className="space-y-4">
-                <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-white/15 bg-black px-4 py-1.5 text-xs font-semibold text-white">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#5EC29F]" />
-                  Dynamic Overlay · Inserted in WhatsApp
-                </div>
-                <p className="text-xs leading-relaxed text-white/75">
-                  Replaces draft in-place without switching tabs. Tap <strong>↺ Undo</strong> anytime to revert to your original Hinglish message.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onLaunchDemo()}
-                  className="rounded-full bg-[#1F5B48] px-5 py-2 text-xs font-semibold text-white hover:bg-[#174637]"
-                >
-                  Test In-Place Replacement Now →
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* 4. BENTO GRID: PERSONA PERKS + VOICE/THREAD SUMMARIZER (Video 2 00:22-00:27) */}
-      <section className="grid gap-6 lg:grid-cols-2" aria-label="Interactive Perks and Conversation Summarizer">
-        {/* Left Bento: Customize How Vani Behaves (Perks & Intensity) */}
+      {/* 4. INTERACTIVE PERKS (WITH LIVE PREVIEW) + THREAD SUMMARIZER (WITH PRESETS) */}
+      <section id="sec-perks" className="grid gap-6 lg:grid-cols-2" aria-label="Interactive Perks and Conversation Summarizer">
+        {/* Left Bento: Perks + Intensity + Instant Live Output */}
         <div className="rounded-[24px] border border-[var(--vani-border)] bg-vani-surface p-6 shadow-[var(--vani-shadow-card)]">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--vani-accent-primary-soft)] px-3 py-0.5 text-xs font-semibold text-vani-terracotta">
               <Sliders className="h-3.5 w-3.5" /> Persona &amp; Tone Perks
             </span>
-            <span className="text-xs font-semibold text-vani-sage">Synced to Demo &amp; Studio</span>
+            <span className="text-xs font-semibold text-vani-sage">Live Synced</span>
           </div>
-          <h3 className="mt-3 font-editorial text-2xl font-normal">
-            Customize how Vani behaves
-          </h3>
+          <h3 className="mt-3 font-editorial text-2xl font-normal">Customize how Vani behaves</h3>
           <p className="mt-1 text-xs text-vani-inkSoft">
-            Activate behavioral perks (just like character presets) and tune rewrite intensity. These carry directly into your live keyboard transforms.
+            Toggle perks or slide intensity—watch the live preview below adapt immediately.
           </p>
 
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -609,9 +888,34 @@ export function ProductShowcaseView({
               className="mt-2 w-full accent-[#B34222]"
             />
           </div>
+
+          {/* Live Perk Output Box */}
+          <div className="mt-4 space-y-2 rounded-xl border border-[var(--vani-border-strong)] bg-vani-canvas p-3.5 text-xs">
+            <input
+              type="text"
+              value={perkSampleInput}
+              onChange={(e) => setPerkSampleInput(e.target.value)}
+              aria-label="Perk sample thought"
+              className="w-full rounded-lg border border-[var(--vani-border)] bg-vani-surface px-2.5 py-1.5 text-xs text-vani-ink"
+            />
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="font-semibold text-vani-sage">
+                {perkBusy ? 'Updating preview…' : perkPreview || 'Adjust perks above to preview'}
+              </span>
+              {perkPreview && (
+                <button
+                  type="button"
+                  onClick={() => speakQuick(perkPreview)}
+                  className="shrink-0 rounded-full border border-[var(--vani-border)] px-2.5 py-1 font-semibold hover:border-[#B34222]"
+                >
+                  <Volume2 className="inline h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
-        {/* Right Bento: Live Conversation & Voice Transcript Summarizer */}
+        {/* Right Bento: Thread & Voice Transcript Summarizer */}
         <div className="rounded-[24px] border border-[var(--vani-border)] bg-vani-surface p-6 shadow-[var(--vani-shadow-card)]">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--vani-accent-confirm-soft)] px-3 py-0.5 text-xs font-semibold text-[var(--vani-accent-confirm-soft-fg)]">
@@ -619,19 +923,33 @@ export function ProductShowcaseView({
             </span>
             <span className="text-xs font-semibold text-vani-inkMuted">POST /v1/summarize</span>
           </div>
-          <h3 className="mt-3 font-editorial text-2xl font-normal">
-            Turn messy chats into clear action items
-          </h3>
-          <p className="mt-1 text-xs text-vani-inkSoft">
-            Paste a multi-message WhatsApp thread or voice-note transcript below to extract commitments and a ready-to-send reply.
-          </p>
+          <h3 className="mt-3 font-editorial text-2xl font-normal">Turn messy chats into action items</h3>
+
+          {/* 1-Click Transcript Presets */}
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {TRANSCRIPT_PRESETS.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => {
+                  setTranscriptInput(p.text);
+                  setSummaryCtx(p.ctx);
+                  setSummaryOut(null);
+                }}
+                className={`vani-chip ${transcriptInput === p.text ? 'is-active' : ''}`}
+                style={{ minHeight: '28px', padding: '2px 10px', fontSize: '11px' }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
 
           <textarea
             rows={4}
             value={transcriptInput}
             onChange={(e) => setTranscriptInput(e.target.value)}
             aria-label="Conversation transcript to summarize"
-            className="mt-4 w-full rounded-xl border border-[var(--vani-border-strong)] bg-vani-canvas p-3 text-xs leading-relaxed text-vani-ink"
+            className="mt-3 w-full rounded-xl border border-[var(--vani-border-strong)] bg-vani-canvas p-3 text-xs leading-relaxed text-vani-ink"
           />
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -674,7 +992,7 @@ export function ProductShowcaseView({
                   type="button"
                   onClick={() =>
                     onLaunchDemo({
-                      context: 'professor',
+                      context: summaryCtx,
                       incoming: transcriptInput.split('\n')[0] || '',
                       draft: summaryOut.suggested_reply,
                       outcome: 'more_polite',
@@ -690,15 +1008,15 @@ export function ProductShowcaseView({
         </div>
       </section>
 
-      {/* 5. USE-CASE SITUATION CARDS (Video 2 00:31-00:33) */}
-      <section className="space-y-4" aria-label="Vani for All Situations">
+      {/* 5. INTERACTIVE SITUATION CARDS LAB */}
+      <section id="sec-situations" className="space-y-4" aria-label="Vani for All Situations">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="font-editorial text-2xl font-normal sm:text-3xl">
               Vani for all kinds of situations
             </h2>
             <p className="text-sm text-vani-inkSoft">
-              Click any card to test that exact conversation directly inside the interactive phone keyboard.
+              Edit any card, switch tone (`Polite`, `Softer`, `Confident`), toggle EN/Hinglish, or launch in the full phone keyboard.
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -718,120 +1036,59 @@ export function ProductShowcaseView({
 
         <div className="grid gap-4 md:grid-cols-2">
           {filteredSituations.map((card) => (
-            <div
-              key={card.id}
-              className="flex flex-col justify-between rounded-[24px] p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-              style={{ background: card.bg, color: card.ink }}
-            >
-              <div>
-                <span className="inline-block rounded-full bg-white/75 px-3 py-0.5 text-[11px] font-bold">
-                  {card.pill}
-                </span>
-                <h3 className="mt-3 font-editorial text-2xl font-normal">{card.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed opacity-90">{card.desc}</p>
-              </div>
-              <div className="mt-5 flex items-center justify-between gap-2 border-t border-black/10 pt-3">
-                <span className="text-xs font-medium opacity-80">
-                  Draft: “{card.scenario.draft.slice(0, 42)}…”
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onLaunchDemo(card.scenario)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-black/85 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-black"
-                >
-                  Try Live <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
+            <SituationInteractiveCard key={card.id} client={client} card={card} onLaunchDemo={onLaunchDemo} />
           ))}
         </div>
       </section>
 
-      {/* 6. PRIVACY & TRUST + SHIPPED VS FUTURE SCOPE ROADMAP (Video 2 00:28 & 00:37) */}
-      <section className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-        {/* Privacy */}
-        <div className="rounded-[24px] border border-[var(--vani-border)] bg-[var(--vani-accent-confirm-soft)] p-6 text-[var(--vani-accent-confirm-soft-fg)]">
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
-            <Lock className="h-4 w-4" /> Your Data &amp; Privacy Is Top Priority
-          </div>
-          <h3 className="mt-2 font-editorial text-2xl font-normal">Zero background surveillance</h3>
-          <ul className="mt-4 space-y-3 text-sm">
-            <li className="flex items-start gap-2.5">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                <strong>Explicit Trigger Only:</strong> Text is only processed when you tap a suggestion chip or press your shortcut.
-              </span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <Globe2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                <strong>Banking &amp; Password Guard:</strong> Password inputs and financial sites are blocked automatically.
-              </span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <Volume2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                <strong>One-Click Erasure:</strong> Export or permanently delete your synced preferences anytime.
-              </span>
-            </li>
-          </ul>
-        </div>
+      {/* 6. INTERACTIVE PRIVACY GUARD TESTER & FUTURE ROADMAP */}
+      <InteractivePrivacyAndRoadmap />
 
-        {/* Honest Shipped vs Future Scope Roadmap */}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="rounded-[24px] border border-[#C4B5FD] bg-[#F5F3FF] p-5 text-[#2D1E5F]">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
-              <CheckCircle2 className="h-4 w-4 text-[#5B21B6]" /> Shipped &amp; Live Now
-            </div>
-            <ul className="mt-3 space-y-2.5 text-xs leading-relaxed">
-              <li>✓ <strong>&lt;2ms Local NLP + Tone Friction Radar</strong> (20+ scripts &amp; code-mixing)</li>
-              <li>✓ <strong>19 Contexts &amp; 10 Emotional Tones</strong> + Semantic Guardrail</li>
-              <li>✓ <strong>SSE Streaming + Model Router + LRU Cache</strong></li>
-              <li>✓ <strong>Android QWERTY IME, Chrome MV3 Extension &amp; Web PWA</strong></li>
-            </ul>
+      {/* 7. SEARCHABLE FAQ ACCORDION */}
+      <section
+        id="sec-faq"
+        className="rounded-[24px] border border-[var(--vani-border)] bg-vani-surface p-6 shadow-[var(--vani-shadow-card)] sm:p-8"
+      >
+        <div className="mx-auto max-w-3xl">
+          <h2 className="text-center font-editorial text-2xl font-normal sm:text-3xl">
+            Frequently asked questions
+          </h2>
+          <div className="relative mt-4">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-vani-inkMuted" />
+            <input
+              type="text"
+              value={faqQuery}
+              onChange={(e) => setFaqQuery(e.target.value)}
+              placeholder="Search questions (e.g. Hinglish, banking, numbers, ChatGPT)..."
+              aria-label="Search FAQs"
+              className="w-full rounded-full border border-[var(--vani-border-strong)] bg-vani-canvas py-2 pl-10 pr-4 text-sm text-vani-ink"
+            />
           </div>
 
-          <div className="rounded-[24px] border border-[#BAE6FD] bg-[#F0F9FF] p-5 text-[#0C3B5E]">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
-              <Cpu className="h-4 w-4 text-[#0369A1]" /> Future Scope (Industry Vision)
-            </div>
-            <ul className="mt-3 space-y-2.5 text-xs leading-relaxed">
-              <li>○ <strong>On-Device WebGPU / NNAPI SLM:</strong> Fully offline 1B-3B parameter rewriting</li>
-              <li>○ <strong>Contact Tone Memory Graph:</strong> Auto-remember formality per recipient</li>
-              <li>○ <strong>Live Call Whisper Overlay:</strong> Real-time discreet prompts during Zoom/Meet calls</li>
-              <li>○ <strong>Enterprise Zero-Retention Mode:</strong> Private VPC &amp; team style guides</li>
-            </ul>
+          <div className="mt-5 divide-y divide-[var(--vani-border)]">
+            {filteredFaqs.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={item.q} className="py-3.5">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                    className="flex w-full items-center justify-between gap-4 text-left text-sm font-semibold text-vani-ink"
+                  >
+                    <span>{item.q}</span>
+                    {isOpen ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
+                  </button>
+                  {isOpen && (
+                    <p className="mt-2 text-xs leading-relaxed text-vani-inkSoft sm:text-sm">{item.a}</p>
+                  )}
+                </div>
+              );
+            })}
+            {filteredFaqs.length === 0 && (
+              <p className="py-4 text-center text-xs text-vani-inkMuted">No matching FAQ found.</p>
+            )}
           </div>
-        </div>
-      </section>
-
-      {/* 7. FAQ ACCORDION (Video 2 00:42-00:43) */}
-      <section className="rounded-[24px] border border-[var(--vani-border)] bg-vani-surface p-6 shadow-[var(--vani-shadow-card)] sm:p-8">
-        <h2 className="text-center font-editorial text-2xl font-normal sm:text-3xl">
-          Frequently asked questions
-        </h2>
-        <div className="mx-auto mt-6 max-w-3xl divide-y divide-[var(--vani-border)]">
-          {FAQ_ITEMS.map((item, idx) => {
-            const isOpen = openFaq === idx;
-            return (
-              <div key={item.q} className="py-3.5">
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpenFaq(isOpen ? -1 : idx)}
-                  className="flex w-full items-center justify-between gap-4 text-left text-sm font-semibold text-vani-ink"
-                >
-                  <span>{item.q}</span>
-                  {isOpen ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
-                </button>
-                {isOpen && (
-                  <p className="mt-2 text-xs leading-relaxed text-vani-inkSoft sm:text-sm">
-                    {item.a}
-                  </p>
-                )}
-              </div>
-            );
-          })}
         </div>
       </section>
     </div>
