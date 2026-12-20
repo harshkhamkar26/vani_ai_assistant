@@ -1,12 +1,12 @@
 # Vani Multilingual Evaluation Report
 
-> Detailed per-case outputs are generated automatically into [tests/multilingual/results.md](file:///C:/Users/Harsh/OneDrive%20-%20Universal%20Ai%20University/Desktop/ai_assistant/tests/multilingual/results.md).
+> Detailed per-case outputs are generated automatically into [tests/multilingual/results.md](tests/multilingual/results.md).
 
 ---
 
 ## 1. Test Coverage Summary
 
-- **Dataset:** [tests/multilingual/cases.json](file:///C:/Users/Harsh/OneDrive%20-%20Universal%20Ai%20University/Desktop/ai_assistant/tests/multilingual/cases.json) (**18 test cases**)
+- **Dataset:** [tests/multilingual/cases.json](tests/multilingual/cases.json) (**18 test cases**)
 - **Runner:** `python tests/multilingual/run_multilingual_eval.py`
 - **Provider Evaluated Here:** `mock` (`vani-linguistic-v2` deterministic fallback — zero cloud LLM API keys active in `.env` during automated CI run)
 - **Result:** **18 / 18 passed** structural, language detection, script, and anti-cliché invariants (`avg 1.2ms`, `max 3ms`).
