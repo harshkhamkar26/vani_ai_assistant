@@ -14,7 +14,7 @@ flowchart LR
     E["Windows Bridge & Tauri/iOS Scaffolds"] --> C
 
     C --> F["FastAPI Backend (apps/api)"]
-    F --> G["Tier 1: On-Device / Local NLP (<2ms)"]
+    F --> G["Tier 1: On-Device / Local NLP (low-latency)"]
     F --> H["LRU + TTL Safe Cache"]
     F --> I["Complexity Model Router"]
     I --> J["Fast Tier: Gemini Flash / Groq / GPT-4o-mini"]
@@ -26,7 +26,7 @@ flowchart LR
 ## 2. Backend & Low-Latency Pipeline (`apps/api/app/`)
 
 1. **`engine/local_nlp.py` (`POST /v1/suggest/local`):**
-   - Sub-millisecond script, code-mix, and keyword detection covering **20+ languages** (English, Hindi, Hinglish, Marathi, Gujarati, Tamil, Telugu, Bengali, Punjabi, Kannada, Malayalam, Urdu, French, Spanish, German, Portuguese, Arabic, Japanese, Korean, Chinese).
+   - Sub-millisecond script, code-mix, and keyword detection covering **20 languages** (English, Hindi, Hinglish, Marathi, Gujarati, Tamil, Telugu, Bengali, Punjabi, Kannada, Malayalam, Urdu, French, Spanish, German, Portuguese, Arabic, Japanese, Korean, Chinese).
    - Recommends top 3 contexts out of **19 communication contexts** (`professor`, `university`, `college`, `manager`, `employer`, `interviewer`, `recruiter`, `client`, `customer`, `colleague`, `professional`, `formal_application`, `friend`, `best_friend`, `family`, `parent`, `social_media`, `customer_support`, `general`).
    - Returns immediate local punctuation/shorthand cleanup (`quick_fix`) and recommended transformation chips with zero cloud latency.
 
